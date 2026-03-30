@@ -1,21 +1,14 @@
 # Nixpacks build configuration for Railway
-# Root Directory no Railway deve ser: backend/
-# O frontend está em ../frontend (relativo ao root do repo)
+# O frontend já está buildado em dist/ (commitado no repositório)
+# Railway só precisa instalar deps do backend e iniciar o servidor
 
 [phases.setup]
 nixPkgs = ["nodejs_20"]
 
 [phases.install]
-cmds = [
-  "cd ../frontend && npm install",
-  "npm install"
-]
-cacheDirectories = ["../frontend/node_modules", "node_modules"]
-
-[phases.build]
-cmds = [
-  "cd ../frontend && npm run build"
-]
+cmds = ["npm install"]
+cacheDirectories = ["node_modules"]
 
 [start]
 cmd = "node server.js"
+

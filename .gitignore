@@ -2,9 +2,9 @@
 node_modules/
 **/node_modules/
 
-# Build do frontend (gerado localmente, Railway vai rebuildar)
+# Build do frontend — o dist/ VAI para o repo para o Railway servir direto
 frontend/dist/
-backend/dist/
+# backend/dist/ — INCLUSO no repo (Railway não precisa buildar)
 
 # Ambiente e segredos — NUNCA commitar!
 .env
