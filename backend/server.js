@@ -73,15 +73,17 @@ startSubscriptionScheduler();
 app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
-    const allowed = process.env.ALLOWED_ORIGIN;
     // Sem origin (ex: mobile, Postman, server-to-server) → sempre permite
     if (!origin) return callback(null, true);
-    // Se ALLOWED_ORIGIN não configurado → permite tudo (útil em dev)
-    if (!allowed) return callback(null, true);
-    // Suporte a múltiplas origens separadas por vírgula
+    // Sempre permite Railway e localhost
+    if (/\.railway\.app$/.test(origin)) return callback(null, true);
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return callback(null, true);
+    // ALLOWED_ORIGIN adicional via variável de ambiente
+    const allowed = process.env.ALLOWED_ORIGIN;
+    if (!allowed) return callback(null, true); // Sem restrição em dev
     const allowedList = allowed.split(',').map(o => o.trim());
-    if (allowedList.includes(origin)) return callback(null, true);
-    return callback(new Error('Not allowed by CORS'));
+    if (allowedList.some(a => origin.startsWith(a))) return callback(null, true);
+    return callback(null, false); // Bloqueia sem jogar erro (não gera 500)
   },
   credentials: true
 }));
@@ -165,9 +167,6 @@ app.use('/api/services', servicesRoutes);
 
 // ── Servir frontend React ─────────────────────────────────────────
 app.use(express.static(path.join(__dirname, 'dist')));
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
-});
 
 // ── Tratamento de erros global ────────────────────────────────────
 app.use((err, req, res, next) => {
@@ -176,6 +175,11 @@ app.use((err, req, res, next) => {
     error: 'Erro interno do servidor',
     message: process.env.NODE_ENV === 'development' ? err.message : undefined
   });
+});
+
+// Fallback SPA (deve vir DEPOIS do error handler para não pegar erros)
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
 // ── Iniciar servidor ─────────────────────────────────────────────
