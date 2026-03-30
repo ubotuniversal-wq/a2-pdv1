@@ -1,0 +1,35 @@
+# Dependências
+node_modules/
+**/node_modules/
+
+# Build do frontend (gerado localmente, Railway vai rebuildar)
+frontend/dist/
+backend/dist/
+
+# Ambiente e segredos — NUNCA commitar!
+.env
+**/.env
+*.env.local
+
+# Bancos de dados SQLite — dados locais não vão para o repo
+backend/database/*.db
+backend/database/*.db-shm
+backend/database/*.db-wal
+
+# Uploads de usuários (logos, imagens) — não vão para o repo
+backend/uploads/
+
+# Logs
+*.log
+backend/backend_log.txt
+backend/build_log.txt
+
+# Arquivos temporários e de SO
+.DS_Store
+Thumbs.db
+*.rar
+*.zip
+
+# Arquivos de debug/check locais
+backend/*.mjs
+backend/schema_out.txt

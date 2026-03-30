@@ -1,0 +1,70 @@
+=========================================
+  VARIÁVEIS DE AMBIENTE — RAILWAY
+  A2-PDV SaaS Backend
+=========================================
+
+Configure estas variáveis no painel do Railway:
+  Projeto → Settings → Variables
+
+-----------------------------------------
+OBRIGATÓRIAS:
+-----------------------------------------
+
+NODE_ENV=production
+
+JWT_SECRET=<GERE UM VALOR SEGURO — veja abaixo>
+
+ADMIN_EMAIL=admin@a2pdv.com
+ADMIN_PASSWORD=<ESCOLHA UMA SENHA FORTE>
+
+DB_PATH=./database/master.db
+
+# Após o primeiro deploy, o Railway gera uma URL como:
+# https://a2pdv-production-xxxx.up.railway.app
+# Use ela aqui:
+ALLOWED_ORIGIN=https://SEU_PROJETO.up.railway.app
+FRONTEND_URL=https://SEU_PROJETO.up.railway.app
+
+-----------------------------------------
+OPCIONAIS (configure depois no painel admin):
+-----------------------------------------
+
+# Mercado Pago (para pagamentos de assinatura)
+# MP_ACCESS_TOKEN=APP_USR-...
+# MP_WEBHOOK_SECRET=...
+
+# SMTP Email (para envio de notificações)
+# EMAIL_HOST=smtp.gmail.com
+# EMAIL_PORT=587
+# EMAIL_USER=seu@email.com
+# EMAIL_PASS=sua_senha_de_app
+# EMAIL_FROM=A2 PDV <seu@email.com>
+
+# Webhook URL (para MP notificar pagamentos)
+# WEBHOOK_URL=https://SEU_PROJETO.up.railway.app
+
+=========================================
+  COMO GERAR UM JWT_SECRET SEGURO
+=========================================
+
+Abra o powershell e rode:
+
+  node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+
+Copie o resultado e cole como JWT_SECRET no Railway.
+
+=========================================
+  CONFIGURAÇÃO DO RAILWAY
+=========================================
+
+1. Acesse: https://railway.app
+2. Login com GitHub
+3. New Project → Deploy from GitHub
+4. Selecione o repositório "a2-pdv"
+5. **IMPORTANTE**: Em Settings → General:
+   - Root Directory: backend
+6. Em Settings → Variables: adicione as variáveis acima
+7. Aguarde o deploy (3-5 minutos)
+8. Teste: https://SEU_PROJETO.up.railway.app/api/health
+
+=========================================

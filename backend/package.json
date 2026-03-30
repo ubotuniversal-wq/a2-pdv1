@@ -1,0 +1,37 @@
+{
+  "name": "a2-pdv-backend",
+  "version": "2.0.0",
+  "description": "A2-PDV SaaS — Sistema de Gestão para Assistência Técnica (multi-tenant)",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check-subs": "node -e \"import('./src/jobs/subscriptionChecker.js').then(m => m.runSubscriptionCheck())\""
+  },
+  "keywords": [
+    "a2-pdv",
+    "saas",
+    "pdv",
+    "assistencia-tecnica",
+    "celular"
+  ],
+  "author": "A2-PDV",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^12.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.1",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^7.2.0",
+    "joi": "^18.0.2",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.0.2",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.10.1",
+    "pdfkit": "^0.14.0"
+  }
+}

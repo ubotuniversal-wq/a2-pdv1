@@ -1,0 +1,23 @@
+{
+  "name": "a2-pdv",
+  "version": "1.0.0",
+  "description": "Sistema completo de PDV para lojas e assistências de celular",
+  "private": true,
+  "scripts": {
+    "install:all": "cd backend && npm install && cd ../frontend && npm install",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "start:backend": "cd backend && npm start",
+    "build:frontend": "cd frontend && npm run build"
+  },
+  "keywords": [
+    "a2-pdv",
+    "pdv",
+    "gestao",
+    "loja",
+    "assistencia",
+    "celular"
+  ],
+  "author": "A2-PDV",
+  "license": "ISC"
+}
