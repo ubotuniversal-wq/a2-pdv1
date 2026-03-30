@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
+import fs from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,7 +14,7 @@ masterDb.pragma('foreign_keys = ON');
 masterDb.pragma('journal_mode = WAL');
 
 // ─── Criar tabelas do master (SaaS) ──────────────────────────────
-export function initMasterDatabase() {
+export async function initMasterDatabase() {
   // Tabela de Tenants (lojas clientes do SaaS)
   masterDb.exec(`
     CREATE TABLE IF NOT EXISTS tenants (
@@ -165,7 +166,11 @@ export function initMasterDatabase() {
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@a2pdv.com';
   const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@0303';
 
-  const adminExists = masterDb.prepare('SELECT id FROM tenants WHERE email = ?').get(adminEmail);
+  // Garantir pasta de tenants
+  const tenantsDir = path.join(__dirname, '../../database/tenants');
+  if (!fs.existsSync(tenantsDir)) fs.mkdirSync(tenantsDir, { recursive: true });
+
+  let adminExists = masterDb.prepare('SELECT id, db_path FROM tenants WHERE email = ?').get(adminEmail);
   if (!adminExists) {
     const hashedPassword = bcrypt.hashSync(adminPassword, 10);
     const trialEndsAt = new Date();
@@ -173,10 +178,42 @@ export function initMasterDatabase() {
 
     const result = masterDb.prepare(`
       INSERT INTO tenants (nome_loja, email, senha, db_path, status, trial_ends_at)
-      VALUES (?, ?, ?, 'pending', 'ativo', ?)
+      VALUES (?, ?, ?, 'setup', 'ativo', ?)
     `).run('A2-PDV Admin', adminEmail, hashedPassword, trialEndsAt.toISOString());
 
+    adminExists = { id: result.lastInsertRowid, db_path: 'setup' };
     console.log('✅ Admin do SaaS criado:', adminEmail);
+  }
+
+  // Garantir que o banco do tenant admin existe e está com caminho correto
+  if (adminExists) {
+    const adminId = adminExists.id;
+    const expectedDbPath = path.join(tenantsDir, `tenant_${adminId}.db`);
+    const expectedDbRelPath = `tenants/tenant_${adminId}.db`;
+
+    // Atualizar db_path se ainda está como 'setup' ou 'pending'
+    if (adminExists.db_path === 'setup' || adminExists.db_path === 'pending' || adminExists.db_path === null) {
+      masterDb.prepare('UPDATE tenants SET db_path = ? WHERE id = ?').run(expectedDbRelPath, adminId);
+    }
+
+    // Criar o banco do tenant admin se não existir
+    if (!fs.existsSync(expectedDbPath)) {
+      const { initTenantSchema } = await import('./database.js');
+      const tenantDb = new Database(expectedDbPath);
+      tenantDb.pragma('foreign_keys = ON');
+      tenantDb.pragma('journal_mode = WAL');
+      initTenantSchema(tenantDb);
+      // Criar usuário interno do admin
+      const userExists = tenantDb.prepare('SELECT id FROM usuarios WHERE id = 1').get();
+      if (!userExists) {
+        tenantDb.prepare(`
+          INSERT INTO usuarios (id, nome, email, senha, status_pagamento, trial_ends_at)
+          VALUES (1, 'Admin', ?, 'n/a', 'Pago', datetime('now', '+10 years'))
+        `).run(adminEmail);
+      }
+      tenantDb.close();
+      console.log(`✅ Banco do admin criado: tenant_${adminId}.db`);
+    }
   }
 
   console.log('✅ Master database inicializado!');

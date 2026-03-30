@@ -62,10 +62,10 @@ const PORT = process.env.PORT || 3001;
 // Confiar em proxies (Nginx, Railway, etc.)
 app.set('trust proxy', 1);
 
-// Inicializar master database (SaaS)
-initMasterDatabase();
+// Inicializar master database (SaaS) e s\u00f3 depois iniciar servidor
+await initMasterDatabase();
 
-// Iniciar job de verificação de assinaturas (diário às 02:00 BRT)
+// Iniciar job de verifica\u00e7\u00e3o de assinaturas (di\u00e1rio \u00e0s 02:00 BRT)
 startSubscriptionScheduler();
 
 
