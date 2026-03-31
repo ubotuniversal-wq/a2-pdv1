@@ -15,7 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // ── Configurações ─────────────────────────────────────────────────────
 const API_URL  = 'https://a2-pdv-production-dbc6.up.railway.app';
 const EMAIL    = 'admin@a2pdv.com';
-const SENHA    = 'Admin@2024!';
+const SENHA    = 'SuaSenhaForte@2024';
 // ─────────────────────────────────────────────────────────────────────
 
 if (!SENHA) {

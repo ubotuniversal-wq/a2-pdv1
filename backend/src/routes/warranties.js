@@ -177,31 +177,6 @@ router.get('/', authenticateToken, (req, res) => {
   }
 });
 
-// ── GET /warranties/:id — Detalhes de uma garantia ──────────────────
-router.get('/:id', authenticateToken, (req, res) => {
-  try {
-    const uid = req.user.ownerId;
-    const g = req.tenantDb.prepare(`
-      SELECT g.*, c.nome as cliente_nome, c.telefone as cliente_telefone, c.email as cliente_email,
-             c.cpf as cliente_cpf,
-             os.numero_os, os.equipamento, os.modelo, os.marca, os.imei, os.imei2,
-             os.cor, os.numero_serie, os.servico_realizado, os.laudo_tecnico,
-             os.acessorios, os.pecas_utilizadas, os.valor_total,
-             f.nome as tecnico_nome
-      FROM garantias g
-      LEFT JOIN clientes c ON g.cliente_id = c.id
-      LEFT JOIN ordens_servico os ON g.ordem_servico_id = os.id
-      LEFT JOIN funcionarios f ON os.funcionario_id = f.id
-      WHERE g.id = ? AND g.usuario_id = ?
-    `).get(req.params.id, uid);
-
-    if (!g) return res.status(404).json({ error: 'Garantia não encontrada' });
-    res.json(g);
-  } catch (e) {
-    res.status(500).json({ error: 'Erro ao buscar garantia' });
-  }
-});
-
 // ── POST /warranties — Criar garantia ───────────────────────────────
 router.post('/', authenticateToken, checkTrialStatus, (req, res) => {
   try {
@@ -246,6 +221,7 @@ router.post('/', authenticateToken, checkTrialStatus, (req, res) => {
 });
 
 // ── POST /warranties/from-os/:osId — Gerar garantia a partir de OS ──
+// IMPORTANTE: Rota estática /from-os DEVE vir antes de /:id
 router.post('/from-os/:osId', authenticateToken, checkTrialStatus, (req, res) => {
   try {
     const uid = req.user.ownerId;
@@ -595,8 +571,57 @@ router.post('/:id/cancelar', authenticateToken, checkTrialStatus, (req, res) => 
 
 
 // ══════════════════════════════════════════════════════════════════════
-// ── TEMPLATES DE TERMOS (modelos reutilizáveis por loja) ─────────────
+// ── TEMPLATES DE TERMOS ─────────────────────────────────────────────
+// IMPORTANTE: Todas as rotas /templates/* DEVEM vir ANTES de /:id
+// para evitar que o Express interprete "templates" como um ID.
 // ══════════════════════════════════════════════════════════════════════
+
+// POST /warranties/templates/importar — Importar lote de templates
+// IMPORTANTE: /templates/importar ANTES de /templates/:id
+// Apenas adiciona — NUNCA apaga ou sobrescreve dados existentes
+router.post('/templates/importar', authenticateToken, checkTrialStatus, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const { termos } = req.body; // array de termos do JSON standby
+
+    if (!Array.isArray(termos) || termos.length === 0) {
+      return res.status(400).json({ error: 'Envie um array "termos" com os templates' });
+    }
+
+    const inserir = req.tenantDb.prepare(`
+      INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, ativo, origem)
+      VALUES (?, ?, ?, ?, ?, ?, 1, 'importado')
+    `);
+
+    const importarTodos = req.tenantDb.transaction((lista) => {
+      const resultados = [];
+      for (const termo of lista) {
+        if (!termo.ref_termo || !termo.texto) continue; // pula inválidos
+        const r = inserir.run(
+          uid,
+          termo.ref_termo,
+          termo.tipo || 'geral',
+          termo.tag || null,
+          termo.texto,
+          termo.tempo_garantia || null
+        );
+        resultados.push({ ref_termo: termo.ref_termo, id: r.lastInsertRowid });
+      }
+      return resultados;
+    });
+
+    const importados = importarTodos(termos);
+
+    res.status(201).json({
+      message: `${importados.length} template(s) importado(s) com sucesso!`,
+      importados
+    });
+
+  } catch (e) {
+    console.error('Erro ao importar templates:', e);
+    res.status(500).json({ error: 'Erro ao importar templates: ' + e.message });
+  }
+});
 
 // GET /warranties/templates — Listar todos os templates da loja
 router.get('/templates', authenticateToken, (req, res) => {
@@ -616,18 +641,6 @@ router.get('/templates', authenticateToken, (req, res) => {
   }
 });
 
-// GET /warranties/templates/:id — Buscar template específico
-router.get('/templates/:id', authenticateToken, (req, res) => {
-  try {
-    const uid = req.user.ownerId;
-    const t = req.tenantDb.prepare('SELECT * FROM warranty_templates WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
-    if (!t) return res.status(404).json({ error: 'Template não encontrado' });
-    res.json(t);
-  } catch (e) {
-    res.status(500).json({ error: 'Erro ao buscar template' });
-  }
-});
-
 // POST /warranties/templates — Criar novo template manualmente
 router.post('/templates', authenticateToken, checkTrialStatus, (req, res) => {
   try {
@@ -644,6 +657,18 @@ router.post('/templates', authenticateToken, checkTrialStatus, (req, res) => {
   } catch (e) {
     console.error('Erro ao criar template:', e);
     res.status(500).json({ error: 'Erro ao criar template' });
+  }
+});
+
+// GET /warranties/templates/:id — Buscar template específico
+router.get('/templates/:id', authenticateToken, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const t = req.tenantDb.prepare('SELECT * FROM warranty_templates WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
+    if (!t) return res.status(404).json({ error: 'Template não encontrado' });
+    res.json(t);
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao buscar template' });
   }
 });
 
@@ -689,49 +714,29 @@ router.delete('/templates/:id', authenticateToken, (req, res) => {
   }
 });
 
-// POST /warranties/templates/importar — Importar lote de templates (do JSON standby)
-// Apenas adiciona — NUNCA apaga ou sobrescreve dados existentes
-router.post('/templates/importar', authenticateToken, checkTrialStatus, (req, res) => {
+// ── GET /warranties/:id — Detalhes de uma garantia ──────────────────
+// IMPORTANTE: Esta rota dinâmica /:id vem DEPOIS de todas as rotas estáticas
+router.get('/:id', authenticateToken, (req, res) => {
   try {
     const uid = req.user.ownerId;
-    const { termos } = req.body; // array de termos do JSON standby
+    const g = req.tenantDb.prepare(`
+      SELECT g.*, c.nome as cliente_nome, c.telefone as cliente_telefone, c.email as cliente_email,
+             c.cpf as cliente_cpf,
+             os.numero_os, os.equipamento, os.modelo, os.marca, os.imei, os.imei2,
+             os.cor, os.numero_serie, os.servico_realizado, os.laudo_tecnico,
+             os.acessorios, os.pecas_utilizadas, os.valor_total,
+             f.nome as tecnico_nome
+      FROM garantias g
+      LEFT JOIN clientes c ON g.cliente_id = c.id
+      LEFT JOIN ordens_servico os ON g.ordem_servico_id = os.id
+      LEFT JOIN funcionarios f ON os.funcionario_id = f.id
+      WHERE g.id = ? AND g.usuario_id = ?
+    `).get(req.params.id, uid);
 
-    if (!Array.isArray(termos) || termos.length === 0) {
-      return res.status(400).json({ error: 'Envie um array "termos" com os templates' });
-    }
-
-    const inserir = req.tenantDb.prepare(`
-      INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, ativo, origem)
-      VALUES (?, ?, ?, ?, ?, ?, 1, 'importado')
-    `);
-
-    const importarTodos = req.tenantDb.transaction((lista) => {
-      const resultados = [];
-      for (const termo of lista) {
-        if (!termo.ref_termo || !termo.texto) continue; // pula inválidos
-        const r = inserir.run(
-          uid,
-          termo.ref_termo,
-          termo.tipo || 'geral',
-          termo.tag || null,
-          termo.texto,
-          termo.tempo_garantia || null
-        );
-        resultados.push({ ref_termo: termo.ref_termo, id: r.lastInsertRowid });
-      }
-      return resultados;
-    });
-
-    const importados = importarTodos(termos);
-
-    res.status(201).json({
-      message: `${importados.length} template(s) importado(s) com sucesso!`,
-      importados
-    });
-
+    if (!g) return res.status(404).json({ error: 'Garantia não encontrada' });
+    res.json(g);
   } catch (e) {
-    console.error('Erro ao importar templates:', e);
-    res.status(500).json({ error: 'Erro ao importar templates: ' + e.message });
+    res.status(500).json({ error: 'Erro ao buscar garantia' });
   }
 });
 
