@@ -61,6 +61,23 @@ function runMigrations(db) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // ── Tabela de templates de termos (modelos reutilizáveis) ──────────
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS warranty_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id INTEGER NOT NULL,
+      ref_termo TEXT NOT NULL,
+      tipo TEXT DEFAULT 'geral',
+      tag TEXT,
+      texto TEXT NOT NULL,
+      tempo_garantia INTEGER,
+      ativo INTEGER DEFAULT 1,
+      origem TEXT DEFAULT 'manual',
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 }
 
 // Helper: registrar evento no histórico
@@ -576,4 +593,147 @@ router.post('/:id/cancelar', authenticateToken, checkTrialStatus, (req, res) => 
   }
 });
 
+
+// ══════════════════════════════════════════════════════════════════════
+// ── TEMPLATES DE TERMOS (modelos reutilizáveis por loja) ─────────────
+// ══════════════════════════════════════════════════════════════════════
+
+// GET /warranties/templates — Listar todos os templates da loja
+router.get('/templates', authenticateToken, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const { tipo, ativo = '1' } = req.query;
+    let q = 'SELECT * FROM warranty_templates WHERE usuario_id = ?';
+    const p = [uid];
+    if (tipo) { q += ' AND tipo = ?'; p.push(tipo); }
+    if (ativo !== 'todos') { q += ' AND ativo = ?'; p.push(ativo === '1' ? 1 : 0); }
+    q += ' ORDER BY created_at ASC';
+    const templates = req.tenantDb.prepare(q).all(...p);
+    res.json(templates);
+  } catch (e) {
+    console.error('Erro ao listar templates:', e);
+    res.status(500).json({ error: 'Erro ao listar templates de termos' });
+  }
+});
+
+// GET /warranties/templates/:id — Buscar template específico
+router.get('/templates/:id', authenticateToken, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const t = req.tenantDb.prepare('SELECT * FROM warranty_templates WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
+    if (!t) return res.status(404).json({ error: 'Template não encontrado' });
+    res.json(t);
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao buscar template' });
+  }
+});
+
+// POST /warranties/templates — Criar novo template manualmente
+router.post('/templates', authenticateToken, checkTrialStatus, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const { ref_termo, tipo, tag, texto, tempo_garantia } = req.body;
+    if (!ref_termo || !texto) {
+      return res.status(400).json({ error: 'ref_termo e texto são obrigatórios' });
+    }
+    const result = req.tenantDb.prepare(`
+      INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, origem)
+      VALUES (?, ?, ?, ?, ?, ?, 'manual')
+    `).run(uid, ref_termo, tipo || 'geral', tag || null, texto, tempo_garantia || null);
+    res.status(201).json({ message: 'Template criado!', id: result.lastInsertRowid });
+  } catch (e) {
+    console.error('Erro ao criar template:', e);
+    res.status(500).json({ error: 'Erro ao criar template' });
+  }
+});
+
+// PUT /warranties/templates/:id — Atualizar template
+router.put('/templates/:id', authenticateToken, checkTrialStatus, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const t = req.tenantDb.prepare('SELECT id FROM warranty_templates WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
+    if (!t) return res.status(404).json({ error: 'Template não encontrado' });
+    const { ref_termo, tipo, tag, texto, tempo_garantia, ativo } = req.body;
+    req.tenantDb.prepare(`
+      UPDATE warranty_templates SET
+        ref_termo = COALESCE(?, ref_termo),
+        tipo = COALESCE(?, tipo),
+        tag = COALESCE(?, tag),
+        texto = COALESCE(?, texto),
+        tempo_garantia = COALESCE(?, tempo_garantia),
+        ativo = COALESCE(?, ativo),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND usuario_id = ?
+    `).run(
+      ref_termo ?? null, tipo ?? null, tag ?? null, texto ?? null,
+      tempo_garantia ?? null, ativo ?? null,
+      req.params.id, uid
+    );
+    res.json({ message: 'Template atualizado!' });
+  } catch (e) {
+    console.error('Erro ao atualizar template:', e);
+    res.status(500).json({ error: 'Erro ao atualizar template' });
+  }
+});
+
+// DELETE /warranties/templates/:id — Remover template
+router.delete('/templates/:id', authenticateToken, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const t = req.tenantDb.prepare('SELECT id FROM warranty_templates WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
+    if (!t) return res.status(404).json({ error: 'Template não encontrado' });
+    req.tenantDb.prepare('DELETE FROM warranty_templates WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
+    res.json({ message: 'Template removido!' });
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao remover template' });
+  }
+});
+
+// POST /warranties/templates/importar — Importar lote de templates (do JSON standby)
+// Apenas adiciona — NUNCA apaga ou sobrescreve dados existentes
+router.post('/templates/importar', authenticateToken, checkTrialStatus, (req, res) => {
+  try {
+    const uid = req.user.ownerId;
+    const { termos } = req.body; // array de termos do JSON standby
+
+    if (!Array.isArray(termos) || termos.length === 0) {
+      return res.status(400).json({ error: 'Envie um array "termos" com os templates' });
+    }
+
+    const inserir = req.tenantDb.prepare(`
+      INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, ativo, origem)
+      VALUES (?, ?, ?, ?, ?, ?, 1, 'importado')
+    `);
+
+    const importarTodos = req.tenantDb.transaction((lista) => {
+      const resultados = [];
+      for (const termo of lista) {
+        if (!termo.ref_termo || !termo.texto) continue; // pula inválidos
+        const r = inserir.run(
+          uid,
+          termo.ref_termo,
+          termo.tipo || 'geral',
+          termo.tag || null,
+          termo.texto,
+          termo.tempo_garantia || null
+        );
+        resultados.push({ ref_termo: termo.ref_termo, id: r.lastInsertRowid });
+      }
+      return resultados;
+    });
+
+    const importados = importarTodos(termos);
+
+    res.status(201).json({
+      message: `${importados.length} template(s) importado(s) com sucesso!`,
+      importados
+    });
+
+  } catch (e) {
+    console.error('Erro ao importar templates:', e);
+    res.status(500).json({ error: 'Erro ao importar templates: ' + e.message });
+  }
+});
+
 export default router;
+

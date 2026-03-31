@@ -1,0 +1,81 @@
+{
+  "fonte": "Inforos - Sistema para Assistência Técnica",
+  "url_origem": "https://teste.inforos.online",
+  "data_extracao": "2026-03-30",
+  "total_termos": 7,
+  "termos": [
+    {
+      "id_inforos": 1,
+      "ref_termo": "Termo Entrada",
+      "tempo_garantia": "60 dias",
+      "responsavel_origem": "Ana Carla",
+      "data_criacao_origem": "01/12/2017",
+      "texto": "O cliente declara que entrega o equipamento para avaliação e possível reparo.\n\n1. Para retirar o equipamento, é necessário apresentar este cupom.\n2. A aceitação do serviço não garante reparo.\n3. Aparelhos não retirados em 90 dias serão vendidos para quitar o valor do serviço realizado.",
+      "tipo": "entrada",
+      "ativo": true
+    },
+    {
+      "id_inforos": 2,
+      "ref_termo": "Termo Saída",
+      "tempo_garantia": "10 dias",
+      "responsavel_origem": "Ana Carla",
+      "data_criacao_origem": "01/12/2017",
+      "texto": "O cliente confirma que testou e recebeu o equipamento em perfeito funcionamento.\n\n1. A garantia cobre apenas o serviço executado e peças trocadas.\n2. Não cobre novas avarias, mau uso, quedas, umidade ou oxidação.\n3. Caso o equipamento retorne com problemas diferentes dos relatados na OS, será feito novo orçamento.\n4. GARANTIA DE 90 DIAS.",
+      "tipo": "saida",
+      "ativo": true
+    },
+    {
+      "id_inforos": 10,
+      "ref_termo": "Termos Iphone",
+      "tempo_garantia": null,
+      "responsavel_origem": "Patricia Melo",
+      "data_criacao_origem": "07/09/2024",
+      "texto": "1. Vedação contra água pode ser comprometida após o reparo.\n2. A assistência não realiza desbloqueio de iCloud.\n3. O uso de peças não originais pode gerar alertas no sistema.\n4. Equipamentos com tela trincada podem piorar durante a desmontagem, sem responsabilidade da assistência.",
+      "tipo": "especifico",
+      "tag": "iphone",
+      "ativo": true
+    },
+    {
+      "id_inforos": 11,
+      "ref_termo": "Termo Macbook",
+      "tempo_garantia": null,
+      "responsavel_origem": "Patricia Melo",
+      "data_criacao_origem": "13/08/2024",
+      "texto": "1. Reset do sistema pode ser necessário, podendo exigir reinstalação do macOS.\n2. Reparos em placa-mãe têm risco de insucesso, e valores pagos por tentativas não são reembolsáveis.\n3. Equipamentos com bateria estufada podem apresentar novos problemas após o serviço.",
+      "tipo": "especifico",
+      "tag": "macbook",
+      "ativo": true
+    },
+    {
+      "id_inforos": 12,
+      "ref_termo": "Termo Notebook",
+      "tempo_garantia": null,
+      "responsavel_origem": "Patricia Melo",
+      "data_criacao_origem": "13/08/2024",
+      "texto": "1. Abertura do equipamento pode revelar novos defeitos ocultos, exigindo orçamento adicional.\n2. Backup é de responsabilidade do cliente; a assistência não se responsabiliza por perda de arquivos ou dados armazenados.\n3. Em reparos de placa-mãe, há risco de falha irreversível, sem garantia de sucesso.",
+      "tipo": "especifico",
+      "tag": "notebook",
+      "ativo": true
+    },
+    {
+      "id_inforos": 14,
+      "ref_termo": "Garantia 90 dias",
+      "tempo_garantia": "90 dias",
+      "responsavel_origem": "Patricia Melo",
+      "data_criacao_origem": "17/09/2024",
+      "texto": "A assistência técnica oferece garantia de 90 (noventa) dias para o serviço realizado e para as peças substituídas, conforme o Código de Defesa do Consumidor – CDC, Art. 26, inciso II.\n\nA garantia cobre:\n1. Defeitos relacionados ao serviço prestado.\n2. Peças substituídas que apresentem falhas de fabricação dentro do período de garantia.\n\nA Garantia não cobre:\n1. Novos defeitos ou problemas não relacionados ao serviço realizado.\n2. Danos causados por quedas, impactos, pressão, umidade, oxidação, infiltração de líquidos ou mau uso.\n3. Tentativa de reparo por terceiros.\n4. Avarias decorrentes de fenômenos naturais (chuva, raios, enchentes, descargas elétricas, etc.).\n5. Modificações no equipamento após a retirada da assistência.\n6. Problemas decorrentes de atualizações de software, vírus ou instalação de aplicativos de terceiros.\n\nCaso o defeito apresentado não esteja relacionado ao serviço executado, será necessário novo orçamento.\n\n7. Tela quebrada, carcaça batida, lacre de segurança rompido, quebra total abrange a garantia.\n\nImportante: A garantia é válida apenas mediante apresentação deste comprovante.",
+      "tipo": "geral",
+      "ativo": true
+    },
+    {
+      "id_inforos": 22,
+      "ref_termo": "Termo de Venda",
+      "tempo_garantia": null,
+      "responsavel_origem": "Ana Carla",
+      "data_criacao_origem": "31/01/2025",
+      "texto": "1. A compra é definitiva, sem possibilidade de devolução após uso.\n2. A garantia cobre somente defeitos de fabricação, não incluindo mau uso, quedas, oxidação ou tentativas de reparo por terceiros.\n3. Peças de reposição podem ser originais ou compatíveis, conforme informado no orçamento.",
+      "tipo": "venda",
+      "ativo": true
+    }
+  ]
+}
