@@ -5,7 +5,7 @@ import {
   Calendar, CheckCircle, AlertTriangle, Clock,
   ChevronRight, X, Save, RefreshCw, FileText, Link, Copy,
   History, Zap, Ban, Filter, BookOpen, Tag, ToggleLeft,
-  ToggleRight, Trash2, ClipboardList, EyeOff
+  ToggleRight, Trash2, ClipboardList, EyeOff, Pencil
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import api from '../../services/api';
@@ -88,6 +88,9 @@ const GarantiaPage = () => {
   const [templates, setTemplates] = useState([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [expandedTemplate, setExpandedTemplate] = useState(null);
+  const [editingTemplate, setEditingTemplate] = useState(null); // template sendo editado
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   const fetchGarantias = useCallback(async () => {
     try {
@@ -132,6 +135,26 @@ const GarantiaPage = () => {
       toast.success('Template removido!');
       fetchTemplates();
     } catch { toast.error('Erro ao remover template'); }
+  };
+
+  const saveEditTemplate = async () => {
+    if (!editingTemplate) return;
+    setSavingTemplate(true);
+    try {
+      await api.put(`/warranties/templates/${editingTemplate.id}`, {
+        ref_termo: editingTemplate.ref_termo,
+        tipo: editingTemplate.tipo,
+        tag: editingTemplate.tag || null,
+        tempo_garantia: editingTemplate.tempo_garantia || null,
+        texto: editingTemplate.texto,
+        ativo: editingTemplate.ativo,
+      });
+      toast.success('Template atualizado!');
+      setShowEditModal(false);
+      setEditingTemplate(null);
+      fetchTemplates();
+    } catch { toast.error('Erro ao salvar template'); }
+    finally { setSavingTemplate(false); }
   };
 
   useEffect(() => {
@@ -447,6 +470,12 @@ const GarantiaPage = () => {
                         title={isExpanded ? 'Ocultar texto' : 'Ver texto completo'}
                         className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
                         {isExpanded ? <EyeOff className="w-4 h-4"/> : <Eye className="w-4 h-4"/>}
+                      </button>
+                      <button
+                        onClick={() => { setEditingTemplate({...t}); setShowEditModal(true); }}
+                        title="Editar template"
+                        className="p-2 text-gray-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg transition-colors">
+                        <Pencil className="w-4 h-4"/>
                       </button>
                       <button
                         onClick={() => toggleTemplate(t.id, t.ativo)}
@@ -915,6 +944,93 @@ const GarantiaPage = () => {
       {/* Modais */}
       {showDetailModal && <ModalDetalhes/>}
       {showNovaModal && <ModalNovaGarantia/>}
+
+      {/* Modal Editar Template */}
+      {showEditModal && editingTemplate && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-700">
+              <h2 className="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <Pencil className="w-5 h-5 text-indigo-500"/> Editar Template
+              </h2>
+              <button onClick={() => { setShowEditModal(false); setEditingTemplate(null); }}
+                className="p-2 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+                <X className="w-5 h-5"/>
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {/* Nome */}
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">Nome do Termo</label>
+                <input type="text" value={editingTemplate.ref_termo}
+                  onChange={e => setEditingTemplate(p => ({ ...p, ref_termo: e.target.value }))}
+                  className="w-full border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white outline-none focus:border-indigo-500"/>
+              </div>
+              {/* Tipo + Tag + Prazo */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">Tipo</label>
+                  <select value={editingTemplate.tipo}
+                    onChange={e => setEditingTemplate(p => ({ ...p, tipo: e.target.value }))}
+                    className="w-full border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white outline-none focus:border-indigo-500">
+                    <option value="geral">Geral</option>
+                    <option value="entrada">Entrada</option>
+                    <option value="saida">Saída</option>
+                    <option value="especifico">Específico</option>
+                    <option value="venda">Venda</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">Tag (opcional)</label>
+                  <input type="text" value={editingTemplate.tag || ''}
+                    onChange={e => setEditingTemplate(p => ({ ...p, tag: e.target.value }))}
+                    placeholder="ex: iphone, notebook..."
+                    className="w-full border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white outline-none focus:border-indigo-500"/>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">Prazo (opcional)</label>
+                  <input type="text" value={editingTemplate.tempo_garantia || ''}
+                    onChange={e => setEditingTemplate(p => ({ ...p, tempo_garantia: e.target.value }))}
+                    placeholder="ex: 90 dias"
+                    className="w-full border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-white outline-none focus:border-indigo-500"/>
+                </div>
+              </div>
+              {/* Texto do Termo */}
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-1">Texto do Termo</label>
+                <textarea rows={12} value={editingTemplate.texto}
+                  onChange={e => setEditingTemplate(p => ({ ...p, texto: e.target.value }))}
+                  className="w-full border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 outline-none focus:border-indigo-500 resize-y font-mono leading-relaxed"/>
+              </div>
+              {/* Ativo */}
+              <div className="flex items-center gap-3">
+                <button onClick={() => setEditingTemplate(p => ({ ...p, ativo: p.ativo ? 0 : 1 }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+                    editingTemplate.ativo
+                      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                      : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'
+                  }`}>
+                  {editingTemplate.ativo ? <ToggleRight className="w-4 h-4"/> : <ToggleLeft className="w-4 h-4"/>}
+                  {editingTemplate.ativo ? 'Ativo' : 'Inativo'}
+                </button>
+                <span className="text-xs text-gray-400">Templates inativos não aparecem na criação de garantias</span>
+              </div>
+              {/* Botões */}
+              <div className="flex gap-3 pt-2">
+                <button onClick={saveEditTemplate} disabled={savingTemplate}
+                  className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50">
+                  {savingTemplate ? <RefreshCw className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
+                  Salvar Alterações
+                </button>
+                <button onClick={() => { setShowEditModal(false); setEditingTemplate(null); }}
+                  className="px-4 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 rounded-xl text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

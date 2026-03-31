@@ -78,6 +78,27 @@ function runMigrations(db) {
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
   `);
+
+  // ── Seed automático dos 7 templates padrão (Inforos) se tabela vazia ──
+  try {
+    const count = db.prepare('SELECT COUNT(*) as n FROM warranty_templates').get();
+    if (count.n === 0) {
+      // No banco do tenant, o dono sempre tem id=1 (ver auth.js: ownerId = 1)
+      const uid = 1;
+      const defaultTemplates = [
+        { ref_termo: 'Termo Entrada', tipo: 'entrada', tag: null, tempo_garantia: '60 dias', texto: 'O cliente declara que entrega o equipamento para avaliação e possível reparo.\n\n1. Para retirar o equipamento, é necessário apresentar este cupom.\n2. A aceitação do serviço não garante reparo.\n3. Aparelhos não retirados em 90 dias serão vendidos para quitar o valor do serviço realizado.' },
+        { ref_termo: 'Termo Saída', tipo: 'saida', tag: null, tempo_garantia: '10 dias', texto: 'O cliente confirma que testou e recebeu o equipamento em perfeito funcionamento.\n\n1. A garantia cobre apenas o serviço executado e peças trocadas.\n2. Não cobre novas avarias, mau uso, quedas, umidade ou oxidação.\n3. Caso o equipamento retorne com problemas diferentes dos relatados na OS, será feito novo orçamento.\n4. GARANTIA DE 90 DIAS.' },
+        { ref_termo: 'Termos Iphone', tipo: 'especifico', tag: 'iphone', tempo_garantia: null, texto: '1. Vedação contra água pode ser comprometida após o reparo.\n2. A assistência não realiza desbloqueio de iCloud.\n3. O uso de peças não originais pode gerar alertas no sistema.\n4. Equipamentos com tela trincada podem piorar durante a desmontagem, sem responsabilidade da assistência.' },
+        { ref_termo: 'Termo Macbook', tipo: 'especifico', tag: 'macbook', tempo_garantia: null, texto: '1. Reset do sistema pode ser necessário, podendo exigir reinstalação do macOS.\n2. Reparos em placa-mãe têm risco de insucesso, e valores pagos por tentativas não são reembolsáveis.\n3. Equipamentos com bateria estufada podem apresentar novos problemas após o serviço.' },
+        { ref_termo: 'Termo Notebook', tipo: 'especifico', tag: 'notebook', tempo_garantia: null, texto: '1. Abertura do equipamento pode revelar novos defeitos ocultos, exigindo orçamento adicional.\n2. Backup é de responsabilidade do cliente; a assistência não se responsabiliza por perda de arquivos ou dados armazenados.\n3. Em reparos de placa-mãe, há risco de falha irreversível, sem garantia de sucesso.' },
+        { ref_termo: 'Garantia 90 dias', tipo: 'geral', tag: null, tempo_garantia: '90 dias', texto: 'A assistência técnica oferece garantia de 90 (noventa) dias para o serviço realizado e para as peças substituídas, conforme o Código de Defesa do Consumidor – CDC, Art. 26, inciso II.\n\nA garantia cobre:\n1. Defeitos relacionados ao serviço prestado.\n2. Peças substituídas que apresentem falhas de fabricação dentro do período de garantia.\n\nA Garantia não cobre:\n1. Novos defeitos ou problemas não relacionados ao serviço realizado.\n2. Danos causados por quedas, impactos, pressão, umidade, oxidação, infiltração de líquidos ou mau uso.\n3. Tentativa de reparo por terceiros.\n\nImportante: A garantia é válida apenas mediante apresentação deste comprovante.' },
+        { ref_termo: 'Termo de Venda', tipo: 'venda', tag: null, tempo_garantia: null, texto: '1. A compra é definitiva, sem possibilidade de devolução após uso.\n2. A garantia cobre somente defeitos de fabricação, não incluindo mau uso, quedas, oxidação ou tentativas de reparo por terceiros.\n3. Peças de reposição podem ser originais ou compatíveis, conforme informado no orçamento.' },
+      ];
+      const ins = db.prepare(`INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, ativo, origem) VALUES (?, ?, ?, ?, ?, ?, 1, 'inforos')`);
+      for (const t of defaultTemplates) ins.run(uid, t.ref_termo, t.tipo, t.tag, t.texto, t.tempo_garantia);
+      console.log('✅ 7 warranty templates padrão inseridos automaticamente.');
+    }
+  } catch (e) { console.warn('Seed templates warn:', e.message); }
 }
 
 // Helper: registrar evento no histórico
