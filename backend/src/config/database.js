@@ -422,6 +422,70 @@ export function initTenantSchema(db) {
     )
   `);
 
+  // Tabelas do Programa de Fidelidade
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS config_fidelidade (
+      id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id            INTEGER NOT NULL UNIQUE DEFAULT 1,
+      ativo                 INTEGER DEFAULT 0,
+      pontos_por_real       REAL DEFAULT 1,
+      minimo_resgate        INTEGER DEFAULT 100,
+      validade_pontos_dias  INTEGER DEFAULT 365,
+      bonus_aniversario     INTEGER DEFAULT 200,
+      updated_at            DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS premios_fidelidade (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id         INTEGER NOT NULL DEFAULT 1,
+      nome               TEXT NOT NULL,
+      descricao          TEXT,
+      pontos_necessarios INTEGER NOT NULL,
+      tipo               TEXT NOT NULL CHECK(tipo IN ('desconto_percentual','desconto_fixo','produto','servico')),
+      valor_desconto     REAL,
+      produto_id         INTEGER,
+      ativo              INTEGER DEFAULT 1,
+      created_at         DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (produto_id) REFERENCES estoque(id) ON DELETE SET NULL
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS fidelidade_clientes (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id         INTEGER NOT NULL DEFAULT 1,
+      cliente_id         INTEGER NOT NULL,
+      pontos_acumulados  INTEGER DEFAULT 0,
+      pontos_utilizados  INTEGER DEFAULT 0,
+      nivel              TEXT DEFAULT 'bronze' CHECK(nivel IN ('bronze','prata','ouro','diamante')),
+      updated_at         DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(usuario_id, cliente_id),
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+    )
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS historico_fidelidade (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      usuario_id        INTEGER NOT NULL DEFAULT 1,
+      cliente_id        INTEGER NOT NULL,
+      tipo              TEXT NOT NULL CHECK(tipo IN ('ganho','resgate','expiracao','ajuste')),
+      pontos            INTEGER NOT NULL,
+      descricao         TEXT,
+      venda_id          INTEGER,
+      ordem_servico_id  INTEGER,
+      premio_id         INTEGER,
+      created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE
+    )
+  `);
+
   // Criar índices para performance
   try {
     db.exec(`CREATE INDEX IF NOT EXISTS idx_clientes_usuario ON clientes(usuario_id)`);

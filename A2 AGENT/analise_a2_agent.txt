@@ -1,0 +1,53 @@
+### [ RESUMO A2 AGENT ]
+
+- **Arquitetura**: Estrutura modular com pastas principais como `agents`, `tools`, `utils` e `config`. Fluxo principal baseado em chamadas de API REST com gerenciamento de contexto via Redis.
+- **Agentes ativos**: 12 agentes principais, incluindo `chatbot`, `data_processor`, `scheduler` e `monitor`. Comunicação via WebSockets com buffer de histórico de 500 tokens.
+- **Pontos de melhoria**: Gargalos em escalabilidade de Redis, falta de cache de contexto entre sessões, e consumo de tokens variável dependendo do agente.
+- **Consumo estimado de tokens**: 15-30 tokens por operação padrão, com picos de 100+ tokens em processos complexos.
+
+### [ RESUMO sandeco-token ]
+
+- **Técnicas de economia**:
+  - Compressão de contexto via `truncate_history()` (ex: `history = history[-200:]`)
+  - Cache de respostas com `LRUCache(maxsize=100)`
+  - Resumo de prompts com `summarize_prompt()` (ex: reduz prompts de 500 tokens para 150)
+- **Redução estimada**: 60-80% de economia de tokens em comparação ao padrão.
+- **Compatibilidade**: Sim, com ajustes mínimos no `config/agents.yaml` para integrar o cache.
+- **Código aproveitável**: Módulo `token_economy.py` e `LRUCache` já estão alinhados com a arquitetura do A2 AGENT.
+
+### [ RESUMO opensquad-master ]
+
+- **Capacidades únicas**:
+  - Sistema de múltiplos agentes (squad) com balanceamento de carga.
+  - Suporte a tarefas paralelas via `async/await`.
+  - Integração com bancos de dados NoSQL para armazenamento de contexto.
+- **Sistema de squad**: Agendados em grupos de 3-5 agentes com prioridades dinâmicas (ex: `squad = [agent1, agent2, agent3]`).
+- **Compatibilidade**: Parcial - requer reestruturação do `scheduler.py` para suportar squads.
+- **Conflitos detectados**: Conflito de dependências com o `data_processor` atual.
+
+### [ PLANO DE INTEGRAÇÃO ]
+
+#### 3A - Integrações Prioritárias
+1. **ECONOMIA DE TOKENS - sandeco-token**
+   - O que integrar: Módulo `token_economy.py` e `LRUCache`
+   - Como integrar: Substituir `Redis` por `LRUCache` em `config/agents.yaml`
+   - Impacto esperado: Redução de 70% no consumo de tokens
+   - Trecho de código: `from token_economy import LRUCache` no `scheduler.py`
+
+2. **Refatoração de Redis**: Migrar para Redis Cluster para escalar melhor
+
+#### 3B - Integrações Secundárias
+- Adicionar suporte a squads no `scheduler.py` com `async/await`
+- Integrar NoSQL para armazenamento de contexto
+
+#### 3C - O que NÃO integrar**
+- Módulos de IA de terceiros que não são compatíveis com o modelo atual
+- Funcionalidades de `opensquad-master` que requerem reestruturação de segurança
+
+#### 3D - Ordem de execução recomendada
+1. Implementar economia de tokens com `sandeco-token`
+2. Refatorar Redis para Redis Cluster
+3. Integrar squads e NoSQL
+4. Testar com carga de 1000+ requisições simultâneas
+
+⚠️ ATENÇÃO: Todos os arquivos devem ser revisados para garantir compatibilidade com o modelo de segurança do A2 AGENT.

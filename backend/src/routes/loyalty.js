@@ -1,21 +1,20 @@
 import express from 'express';
-import db from '../config/database.js';
-import { authenticateToken } from '../middleware/auth.js';
 import { checkTrialStatus } from '../middleware/checkTrialStatus.js';
 
 const router = express.Router();
 
+// ─── Configurações de Fidelidade ──────────────────────────────────
+
 // Obter configurações de fidelidade
-router.get('/config', authenticateToken, (req, res) => {
+router.get('/config', (req, res) => {
   try {
+    const db = req.tenantDb;
     const usuario_id = req.user.ownerId;
 
     let config = db.prepare('SELECT * FROM config_fidelidade WHERE usuario_id = ?').get(usuario_id);
 
     if (!config) {
-      db.prepare(`
-        INSERT INTO config_fidelidade (usuario_id) VALUES (?)
-      `).run(usuario_id);
+      db.prepare('INSERT INTO config_fidelidade (usuario_id) VALUES (?)').run(usuario_id);
       config = db.prepare('SELECT * FROM config_fidelidade WHERE usuario_id = ?').get(usuario_id);
     }
 
@@ -27,13 +26,13 @@ router.get('/config', authenticateToken, (req, res) => {
 });
 
 // Atualizar configurações de fidelidade
-router.put('/config', authenticateToken, checkTrialStatus, (req, res) => {
+router.put('/config', checkTrialStatus, (req, res) => {
   try {
+    const db = req.tenantDb;
     const usuario_id = req.user.ownerId;
     const { ativo, pontos_por_real, minimo_resgate, validade_pontos_dias, bonus_aniversario } = req.body;
 
     let config = db.prepare('SELECT id FROM config_fidelidade WHERE usuario_id = ?').get(usuario_id);
-
     if (!config) {
       db.prepare('INSERT INTO config_fidelidade (usuario_id) VALUES (?)').run(usuario_id);
     }
@@ -63,9 +62,12 @@ router.put('/config', authenticateToken, checkTrialStatus, (req, res) => {
   }
 });
 
+// ─── Prêmios ──────────────────────────────────────────────────────
+
 // Listar prêmios
-router.get('/rewards', authenticateToken, (req, res) => {
+router.get('/rewards', (req, res) => {
   try {
+    const db = req.tenantDb;
     const usuario_id = req.user.ownerId;
     const premios = db.prepare(`
       SELECT p.*, e.produto as produto_nome
@@ -83,8 +85,9 @@ router.get('/rewards', authenticateToken, (req, res) => {
 });
 
 // Criar prêmio
-router.post('/rewards', authenticateToken, checkTrialStatus, (req, res) => {
+router.post('/rewards', checkTrialStatus, (req, res) => {
   try {
+    const db = req.tenantDb;
     const usuario_id = req.user.ownerId;
     const { nome, descricao, pontos_necessarios, tipo, valor_desconto, produto_id } = req.body;
 
@@ -106,10 +109,7 @@ router.post('/rewards', authenticateToken, checkTrialStatus, (req, res) => {
       valor_desconto || null, produto_id || null
     );
 
-    res.status(201).json({
-      message: 'Prêmio criado com sucesso',
-      premioId: result.lastInsertRowid
-    });
+    res.status(201).json({ message: 'Prêmio criado com sucesso', premioId: result.lastInsertRowid });
   } catch (error) {
     console.error('Erro ao criar prêmio:', error);
     res.status(500).json({ error: 'Erro ao criar prêmio' });
@@ -117,16 +117,15 @@ router.post('/rewards', authenticateToken, checkTrialStatus, (req, res) => {
 });
 
 // Atualizar prêmio
-router.put('/rewards/:id', authenticateToken, checkTrialStatus, (req, res) => {
+router.put('/rewards/:id', checkTrialStatus, (req, res) => {
   try {
+    const db = req.tenantDb;
     const { id } = req.params;
     const usuario_id = req.user.ownerId;
     const { nome, descricao, pontos_necessarios, tipo, valor_desconto, produto_id, ativo } = req.body;
 
     const premio = db.prepare('SELECT id FROM premios_fidelidade WHERE id = ? AND usuario_id = ?').get(id, usuario_id);
-    if (!premio) {
-      return res.status(404).json({ error: 'Prêmio não encontrado' });
-    }
+    if (!premio) return res.status(404).json({ error: 'Prêmio não encontrado' });
 
     const updates = [];
     const values = [];
@@ -139,12 +138,9 @@ router.put('/rewards/:id', authenticateToken, checkTrialStatus, (req, res) => {
     if (produto_id !== undefined) { updates.push('produto_id = ?'); values.push(produto_id); }
     if (ativo !== undefined) { updates.push('ativo = ?'); values.push(ativo); }
 
-    if (updates.length === 0) {
-      return res.status(400).json({ error: 'Nenhum campo para atualizar' });
-    }
+    if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
     values.push(id);
-
     db.prepare(`UPDATE premios_fidelidade SET ${updates.join(', ')} WHERE id = ?`).run(...values);
 
     res.json({ message: 'Prêmio atualizado com sucesso' });
@@ -155,15 +151,14 @@ router.put('/rewards/:id', authenticateToken, checkTrialStatus, (req, res) => {
 });
 
 // Deletar prêmio
-router.delete('/rewards/:id', authenticateToken, (req, res) => {
+router.delete('/rewards/:id', (req, res) => {
   try {
+    const db = req.tenantDb;
     const { id } = req.params;
     const usuario_id = req.user.ownerId;
 
     const premio = db.prepare('SELECT id FROM premios_fidelidade WHERE id = ? AND usuario_id = ?').get(id, usuario_id);
-    if (!premio) {
-      return res.status(404).json({ error: 'Prêmio não encontrado' });
-    }
+    if (!premio) return res.status(404).json({ error: 'Prêmio não encontrado' });
 
     db.prepare('DELETE FROM premios_fidelidade WHERE id = ?').run(id);
     res.json({ message: 'Prêmio deletado com sucesso' });
@@ -173,9 +168,12 @@ router.delete('/rewards/:id', authenticateToken, (req, res) => {
   }
 });
 
+// ─── Clientes / Pontos ────────────────────────────────────────────
+
 // Listar clientes com pontos
-router.get('/customers', authenticateToken, (req, res) => {
+router.get('/customers', (req, res) => {
   try {
+    const db = req.tenantDb;
     const usuario_id = req.user.ownerId;
     const clientes = db.prepare(`
       SELECT c.id, c.nome, c.email, c.telefone,
@@ -197,8 +195,9 @@ router.get('/customers', authenticateToken, (req, res) => {
 });
 
 // Obter pontos de um cliente específico
-router.get('/customers/:id', authenticateToken, (req, res) => {
+router.get('/customers/:id', (req, res) => {
   try {
+    const db = req.tenantDb;
     const { id } = req.params;
     const usuario_id = req.user.ownerId;
 
@@ -213,9 +212,7 @@ router.get('/customers/:id', authenticateToken, (req, res) => {
       WHERE c.id = ? AND c.usuario_id = ?
     `).get(usuario_id, id, usuario_id);
 
-    if (!cliente) {
-      return res.status(404).json({ error: 'Cliente não encontrado' });
-    }
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
 
     const historico = db.prepare(`
       SELECT * FROM historico_fidelidade
@@ -232,8 +229,9 @@ router.get('/customers/:id', authenticateToken, (req, res) => {
 });
 
 // Adicionar ou remover pontos
-router.post('/customers/:id/points', authenticateToken, checkTrialStatus, (req, res) => {
+router.post('/customers/:id/points', checkTrialStatus, (req, res) => {
   try {
+    const db = req.tenantDb;
     const { id } = req.params;
     const usuario_id = req.user.ownerId;
     const { pontos, tipo, descricao, venda_id, ordem_servico_id } = req.body;
@@ -243,17 +241,12 @@ router.post('/customers/:id/points', authenticateToken, checkTrialStatus, (req, 
     }
 
     const cliente = db.prepare('SELECT id FROM clientes WHERE id = ? AND usuario_id = ?').get(id, usuario_id);
-    if (!cliente) {
-      return res.status(404).json({ error: 'Cliente não encontrado' });
-    }
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
 
     let fidelidade = db.prepare('SELECT * FROM fidelidade_clientes WHERE cliente_id = ? AND usuario_id = ?').get(id, usuario_id);
 
     if (!fidelidade) {
-      db.prepare(`
-        INSERT INTO fidelidade_clientes (usuario_id, cliente_id)
-        VALUES (?, ?)
-      `).run(usuario_id, id);
+      db.prepare('INSERT INTO fidelidade_clientes (usuario_id, cliente_id) VALUES (?, ?)').run(usuario_id, id);
       fidelidade = { pontos_acumulados: 0, pontos_utilizados: 0 };
     }
 
@@ -298,30 +291,23 @@ router.post('/customers/:id/points', authenticateToken, checkTrialStatus, (req, 
 });
 
 // Resgatar prêmio
-router.post('/customers/:id/redeem', authenticateToken, checkTrialStatus, (req, res) => {
+router.post('/customers/:id/redeem', checkTrialStatus, (req, res) => {
   try {
+    const db = req.tenantDb;
     const { id } = req.params;
     const usuario_id = req.user.ownerId;
     const { premio_id } = req.body;
 
-    if (!premio_id) {
-      return res.status(400).json({ error: 'ID do prêmio é obrigatório' });
-    }
+    if (!premio_id) return res.status(400).json({ error: 'ID do prêmio é obrigatório' });
 
     const cliente = db.prepare('SELECT id, nome FROM clientes WHERE id = ? AND usuario_id = ?').get(id, usuario_id);
-    if (!cliente) {
-      return res.status(404).json({ error: 'Cliente não encontrado' });
-    }
+    if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
 
     const premio = db.prepare('SELECT * FROM premios_fidelidade WHERE id = ? AND usuario_id = ? AND ativo = 1').get(premio_id, usuario_id);
-    if (!premio) {
-      return res.status(404).json({ error: 'Prêmio não encontrado ou inativo' });
-    }
+    if (!premio) return res.status(404).json({ error: 'Prêmio não encontrado ou inativo' });
 
     const fidelidade = db.prepare('SELECT * FROM fidelidade_clientes WHERE cliente_id = ? AND usuario_id = ?').get(id, usuario_id);
-    if (!fidelidade) {
-      return res.status(400).json({ error: 'Cliente não possui programa de fidelidade' });
-    }
+    if (!fidelidade) return res.status(400).json({ error: 'Cliente não possui programa de fidelidade' });
 
     const pontosDisponiveis = fidelidade.pontos_acumulados - fidelidade.pontos_utilizados;
     if (pontosDisponiveis < premio.pontos_necessarios) {

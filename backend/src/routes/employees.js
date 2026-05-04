@@ -1,9 +1,14 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import masterDb from '../config/masterDatabase.js';
 import { openTenantDb } from '../config/tenantManager.js';
 import { authenticateToken } from '../middleware/auth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const router = express.Router();
 
@@ -27,7 +32,13 @@ router.post('/login', async (req, res) => {
 
     for (const tenant of tenants) {
       try {
-        const tenantDb = openTenantDb(tenant.id, tenant.db_path);
+        // Resolve db_path exatamente como tenantContext.js faz
+        const legacyValues = ['pending', 'setup', 'admin', null, undefined, ''];
+        if (legacyValues.includes(tenant.db_path)) continue;
+        const resolvedPath = path.isAbsolute(tenant.db_path)
+          ? tenant.db_path
+          : path.join(__dirname, '../../database', tenant.db_path);
+        const tenantDb = openTenantDb(tenant.id, resolvedPath);
         const f = tenantDb.prepare(
           'SELECT * FROM funcionarios WHERE email = ? AND ativo = 1'
         ).get(email);
@@ -57,9 +68,13 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Conta da empresa bloqueada. Contate o administrador.' });
     }
 
-    // Atualizar último acesso
-    const tenantDb = openTenantDb(tenantFound.id, tenantFound.db_path);
-    tenantDb.prepare('UPDATE funcionarios SET ultimo_acesso = CURRENT_TIMESTAMP WHERE id = ?').run(funcionario.id);
+    // Atualizar último acesso (reutiliza o mesmo resolvedPath para não abrir o DB duas vezes)
+    const tenantDbFinal = openTenantDb(tenantFound.id,
+      path.isAbsolute(tenantFound.db_path)
+        ? tenantFound.db_path
+        : path.join(__dirname, '../../database', tenantFound.db_path)
+    );
+    tenantDbFinal.prepare('UPDATE funcionarios SET ultimo_acesso = CURRENT_TIMESTAMP WHERE id = ?').run(funcionario.id);
 
     const token = jwt.sign(
       {
@@ -181,7 +196,7 @@ router.put('/:id/password', authenticateToken, async (req, res) => {
     if (!f) return res.status(404).json({ error: 'Funcionário não encontrado' });
 
     const hashedPassword = await bcrypt.hash(senha, 10);
-    db.prepare('UPDATE funcionarios SET senha = ? WHERE id = ?').run(hashedPassword, req.params.id);
+    db.prepare('UPDATE funcionarios SET senha = ? WHERE id = ? AND usuario_id = ?').run(hashedPassword, req.params.id, uid);
     res.json({ message: 'Senha atualizada com sucesso' });
   } catch (e) {
     console.error('Erro ao atualizar senha:', e);
@@ -213,8 +228,8 @@ router.put('/:id', authenticateToken, (req, res) => {
 
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
-    vals.push(id);
-    db.prepare(`UPDATE funcionarios SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(id, uid);
+    db.prepare(`UPDATE funcionarios SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Funcionário atualizado com sucesso' });
   } catch (e) {
     console.error('Erro ao atualizar funcionário:', e);
@@ -229,7 +244,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const f = db.prepare('SELECT id FROM funcionarios WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!f) return res.status(404).json({ error: 'Funcionário não encontrado' });
-    db.prepare('DELETE FROM funcionarios WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM funcionarios WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Funcionário removido com sucesso' });
   } catch (e) {
     console.error('Erro ao deletar funcionário:', e);

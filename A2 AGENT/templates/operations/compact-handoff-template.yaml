@@ -1,0 +1,19 @@
+handoff:
+  version: "1.0"
+  timestamp: ""
+  from_agent: ""
+  to_agent: ""
+  story_context:
+    story_id: ""
+    story_path: ""
+    story_status: ""
+    current_task: ""
+    branch: ""
+  decisions:
+    - ""
+  files_modified:
+    - ""
+  blockers:
+    - ""
+  next_action: ""
+

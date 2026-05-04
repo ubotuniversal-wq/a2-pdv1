@@ -506,8 +506,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     fields.forEach(f => { if (req.body[f] !== undefined) { updates.push(`${f} = ?`); vals.push(req.body[f]); } });
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    vals.push(req.params.id);
-    req.tenantDb.prepare(`UPDATE garantias SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    req.tenantDb.prepare(`UPDATE garantias SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Garantia atualizada' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar garantia' });
@@ -520,7 +520,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const g = req.tenantDb.prepare('SELECT id FROM garantias WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!g) return res.status(404).json({ error: 'Garantia não encontrada' });
-    req.tenantDb.prepare('DELETE FROM garantias WHERE id = ?').run(req.params.id);
+    req.tenantDb.prepare('DELETE FROM garantias WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Garantia removida' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao remover garantia' });
@@ -559,7 +559,7 @@ router.post('/:id/acionar', authenticateToken, checkTrialStatus, (req, res) => {
     if (g.status === 'cancelada') return res.status(400).json({ error: 'Garantia cancelada não pode ser acionada' });
     if (g.status === 'expirada') return res.status(400).json({ error: 'Garantia expirada não pode ser acionada' });
 
-    req.tenantDb.prepare(`UPDATE garantias SET status = 'acionada', updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(req.params.id);
+    req.tenantDb.prepare(`UPDATE garantias SET status = 'acionada', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND usuario_id = ?`).run(req.params.id, uid);
     logEvento(req.tenantDb, req.params.id, uid, 'acionamento',
       `Garantia acionada${motivo ? ': ' + motivo : ''}`, req.ip);
 
@@ -579,7 +579,7 @@ router.post('/:id/cancelar', authenticateToken, checkTrialStatus, (req, res) => 
     if (!g) return res.status(404).json({ error: 'Garantia não encontrada' });
     if (g.status === 'cancelada') return res.status(400).json({ error: 'Garantia já cancelada' });
 
-    req.tenantDb.prepare(`UPDATE garantias SET status = 'cancelada', updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(req.params.id);
+    req.tenantDb.prepare(`UPDATE garantias SET status = 'cancelada', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND usuario_id = ?`).run(req.params.id, uid);
     logEvento(req.tenantDb, req.params.id, uid, 'cancelamento',
       `Garantia cancelada${motivo ? ': ' + motivo : ''}`, req.ip);
 

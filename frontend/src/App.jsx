@@ -48,6 +48,9 @@ import GarantiaPublica from './pages/Warranties/GarantiaPublica';
 import FiscalPage from './pages/Fiscal/FiscalPage';
 import TasksBoard from './pages/Tasks/TasksBoard';
 import ServicesList from './pages/ServiceOrders/ServicesList';
+import LoyaltyCustomers from './pages/Loyalty/LoyaltyCustomers';
+import LoyaltyRewards from './pages/Loyalty/LoyaltyRewards';
+import LoyaltySettings from './pages/Loyalty/LoyaltySettings';
 
 
 
@@ -155,6 +158,11 @@ function App() {
 
                 {/* Agenda de Tarefas */}
                 <Route path="tasks" element={<TasksBoard />} />
+
+                {/* Fidelidade */}
+                <Route path="loyalty" element={<LoyaltyCustomers />} />
+                <Route path="loyalty/rewards" element={<LoyaltyRewards />} />
+                <Route path="loyalty/settings" element={<LoyaltySettings />} />
 
                 {/* Ferramentas */}
                 <Route path="tools/warranties" element={<WarrantiesList />} />

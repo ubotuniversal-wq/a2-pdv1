@@ -93,8 +93,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     fields.forEach(f => { if (req.body[f] !== undefined) { updates.push(`${f} = ?`); vals.push(req.body[f]); }});
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
-    updates.push('updated_at = CURRENT_TIMESTAMP'); vals.push(req.params.id);
-    db.prepare(`UPDATE aparelhos SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    updates.push('updated_at = CURRENT_TIMESTAMP'); vals.push(req.params.id, uid);
+    db.prepare(`UPDATE aparelhos SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Aparelho atualizado com sucesso' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar aparelho' });
@@ -108,7 +108,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const aparelho = db.prepare('SELECT id FROM aparelhos WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!aparelho) return res.status(404).json({ error: 'Aparelho não encontrado' });
-    db.prepare('DELETE FROM aparelhos WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM aparelhos WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Aparelho removido com sucesso' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao remover aparelho' });
@@ -123,7 +123,7 @@ router.patch('/:id/vitrine', authenticateToken, (req, res) => {
     const aparelho = db.prepare('SELECT id, na_vitrine FROM aparelhos WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!aparelho) return res.status(404).json({ error: 'Aparelho não encontrado' });
     const novoValor = aparelho.na_vitrine ? 0 : 1;
-    db.prepare('UPDATE aparelhos SET na_vitrine = ? WHERE id = ?').run(novoValor, req.params.id);
+    db.prepare('UPDATE aparelhos SET na_vitrine = ? WHERE id = ? AND usuario_id = ?').run(novoValor, req.params.id, uid);
     res.json({ na_vitrine: novoValor, message: novoValor ? 'Aparelho adicionado à vitrine' : 'Aparelho removido da vitrine' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar vitrine' });

@@ -39,8 +39,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     if (tipo)  { updates.push('tipo = ?');  vals.push(tipo); }
     if (ativo !== undefined) { updates.push('ativo = ?'); vals.push(ativo ? 1 : 0); }
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
-    vals.push(req.params.id);
-    req.tenantDb.prepare(`UPDATE formas_pagamento SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    req.tenantDb.prepare(`UPDATE formas_pagamento SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Forma de pagamento atualizada' });
   } catch (e) { res.status(500).json({ error: 'Erro ao atualizar forma de pagamento' }); }
 });
@@ -50,7 +50,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const fp = req.tenantDb.prepare('SELECT id FROM formas_pagamento WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!fp) return res.status(404).json({ error: 'Forma de pagamento não encontrada' });
-    req.tenantDb.prepare('DELETE FROM formas_pagamento WHERE id = ?').run(req.params.id);
+    req.tenantDb.prepare('DELETE FROM formas_pagamento WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Forma de pagamento removida' });
   } catch (e) { res.status(500).json({ error: 'Erro ao remover forma de pagamento' }); }
 });

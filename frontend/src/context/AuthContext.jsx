@@ -9,14 +9,24 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Verificar se há usuário no localStorage
     const storedUser = localStorage.getItem('user');
     const storedToken = localStorage.getItem('token');
 
     if (storedUser && storedToken) {
-      setUser(JSON.parse(storedUser));
+      // Valida o token com o backend antes de setar o user
+      api.get('/auth/verify')
+        .then(() => {
+          setUser(JSON.parse(storedUser));
+        })
+        .catch(() => {
+          // Token inválido/expirado — limpa tudo
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        })
+        .finally(() => setLoading(false));
+    } else {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   const login = async (email, senha, isEmployee = false) => {

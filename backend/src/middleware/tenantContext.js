@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
  */
 export const tenantContext = (req, res, next) => {
   if (!req.user || !req.user.tenantId) {
-    return next();
+    return res.status(401).json({ error: 'Não autenticado' });
   }
 
   try {

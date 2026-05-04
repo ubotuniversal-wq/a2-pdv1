@@ -86,8 +86,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     db.prepare(`
       UPDATE catalogo_servicos
       SET nome = ?, descricao = ?, preco = ?, categoria = ?, tempo_estimado = ?, ativo = ?, updated_at = datetime('now')
-      WHERE id = ?
-    `).run(nome, descricao || null, parseFloat(preco) || 0, categoria || null, tempo_estimado || null, ativo !== undefined ? ativo : 1, req.params.id);
+      WHERE id = ? AND usuario_id = ?
+    `).run(nome, descricao || null, parseFloat(preco) || 0, categoria || null, tempo_estimado || null, ativo !== undefined ? ativo : 1, req.params.id, uid);
     res.json({ message: 'Serviço atualizado com sucesso' });
   } catch (e) {
     console.error('Erro ao atualizar serviço:', e);
@@ -103,7 +103,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     ensureTable(db);
     const svc = db.prepare('SELECT id FROM catalogo_servicos WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!svc) return res.status(404).json({ error: 'Serviço não encontrado' });
-    db.prepare("UPDATE catalogo_servicos SET ativo = 0, updated_at = datetime('now') WHERE id = ?").run(req.params.id);
+    db.prepare("UPDATE catalogo_servicos SET ativo = 0, updated_at = datetime('now') WHERE id = ? AND usuario_id = ?").run(req.params.id, uid);
     res.json({ message: 'Serviço removido' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao remover serviço' });

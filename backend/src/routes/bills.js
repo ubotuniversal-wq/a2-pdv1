@@ -61,8 +61,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    vals.push(req.params.id);
-    db.prepare(`UPDATE contas_pagar SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    db.prepare(`UPDATE contas_pagar SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Conta atualizada com sucesso' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar conta' });
@@ -77,8 +77,8 @@ router.put('/:id/pay', authenticateToken, checkTrialStatus, (req, res) => {
     const conta = db.prepare('SELECT id FROM contas_pagar WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!conta) return res.status(404).json({ error: 'Conta não encontrada' });
 
-    db.prepare("UPDATE contas_pagar SET status = 'pago', data_pagamento = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-      .run(data_pagamento || new Date().toISOString().split('T')[0], req.params.id);
+    db.prepare("UPDATE contas_pagar SET status = 'pago', data_pagamento = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND usuario_id = ?")
+      .run(data_pagamento || new Date().toISOString().split('T')[0], req.params.id, uid);
 
     res.json({ message: 'Conta marcada como paga' });
   } catch (e) {
@@ -92,7 +92,7 @@ router.delete('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const uid = req.user.ownerId;
     const conta = db.prepare('SELECT id FROM contas_pagar WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!conta) return res.status(404).json({ error: 'Conta não encontrada' });
-    db.prepare('DELETE FROM contas_pagar WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM contas_pagar WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Conta deletada com sucesso' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao deletar conta' });

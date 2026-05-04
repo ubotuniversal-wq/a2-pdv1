@@ -131,26 +131,40 @@ const exportPDF = async (reportData, tipo) => {
   }
 };
 
-// ─── Exportação Excel ─────────────────────────────────────────────────────────
+// ─── Exportação Excel (via ExcelJS — sem vulnerabilidades) ────────────────────
 const exportExcel = async (reportData, tipo) => {
   try {
-    const XLSX = await import('xlsx');
-    const ws = XLSX.utils.json_to_sheet(reportData.items || []);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Dados');
-    const resumo = [
-      ['Relatório:', reportData.titulo],
-      ['Período:', reportData.periodo || '-'],
-      ['Total registros:', (reportData.items || []).length],
-      ...(reportData.valorTotal !== undefined ? [['Valor Total:', `R$ ${reportData.valorTotal?.toFixed(2)}`]] : []),
-    ];
-    const wsRes = XLSX.utils.aoa_to_sheet(resumo);
-    XLSX.utils.book_append_sheet(wb, wsRes, 'Resumo');
-    XLSX.writeFile(wb, `relatorio_${tipo}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+
+    // Aba Dados
+    const ws = wb.addWorksheet('Dados');
+    const items = reportData.items || [];
+    if (items.length > 0) {
+      ws.columns = Object.keys(items[0]).map(key => ({ header: key, key, width: 20 }));
+      items.forEach(item => ws.addRow(item));
+    }
+
+    // Aba Resumo
+    const wsRes = wb.addWorksheet('Resumo');
+    wsRes.addRow(['Relatório:', reportData.titulo]);
+    wsRes.addRow(['Período:', reportData.periodo || '-']);
+    wsRes.addRow(['Total registros:', items.length]);
+    if (reportData.valorTotal !== undefined)
+      wsRes.addRow(['Valor Total:', `R$ ${Number(reportData.valorTotal).toFixed(2)}`]);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `relatorio_${tipo}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
     toast.success('Excel exportado!');
   } catch (e) {
     console.error(e);
-    toast.error('Erro ao gerar Excel. Verifique se xlsx está instalado.');
+    toast.error('Erro ao gerar Excel.');
   }
 };
 

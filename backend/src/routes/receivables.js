@@ -64,8 +64,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    vals.push(req.params.id);
-    db.prepare(`UPDATE contas_receber SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    db.prepare(`UPDATE contas_receber SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Conta atualizada' });
   } catch (e) {
     console.error('Erro ao atualizar conta a receber:', e);
@@ -84,8 +84,8 @@ router.put('/:id/receive', authenticateToken, checkTrialStatus, (req, res) => {
     db.prepare(`
       UPDATE contas_receber SET status = 'recebido', data_recebimento = ?,
         forma_pagamento = COALESCE(?, forma_pagamento), updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).run(data_recebimento || new Date().toISOString().split('T')[0], forma_pagamento || null, req.params.id);
+      WHERE id = ? AND usuario_id = ?
+    `).run(data_recebimento || new Date().toISOString().split('T')[0], forma_pagamento || null, req.params.id, uid);
 
     res.json({ message: 'Conta marcada como recebida' });
   } catch (e) {
@@ -100,7 +100,7 @@ router.delete('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const uid = req.user.ownerId;
     const conta = db.prepare('SELECT id FROM contas_receber WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!conta) return res.status(404).json({ error: 'Conta não encontrada' });
-    db.prepare('DELETE FROM contas_receber WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM contas_receber WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Conta excluída' });
   } catch (e) {
     console.error('Erro ao excluir conta a receber:', e);

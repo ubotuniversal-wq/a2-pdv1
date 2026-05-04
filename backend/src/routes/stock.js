@@ -85,8 +85,8 @@ router.put('/:id', authenticateToken, validateRequest(updateProductSchema), (req
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
     updates.push('updated_at = CURRENT_TIMESTAMP');
-    vals.push(req.params.id);
-    db.prepare(`UPDATE estoque SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    db.prepare(`UPDATE estoque SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Produto atualizado com sucesso' });
   } catch (e) {
     console.error('Erro ao atualizar produto:', e);
@@ -116,7 +116,7 @@ router.patch('/:id/quantidade', authenticateToken, (req, res) => {
     else if (operacao === 'ajuste')  novaQtd = Math.max(0, qtdValor);
     else return res.status(400).json({ error: 'Operação inválida. Use: entrada, saida ou ajuste' });
 
-    db.prepare('UPDATE estoque SET quantidade = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(novaQtd, req.params.id);
+    db.prepare('UPDATE estoque SET quantidade = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND usuario_id = ?').run(novaQtd, req.params.id, uid);
     res.json({ message: 'Quantidade atualizada', quantidade_anterior: qtdAtual, quantidade_nova: novaQtd });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao ajustar quantidade' });
@@ -129,7 +129,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const p = db.prepare('SELECT id FROM estoque WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!p) return res.status(404).json({ error: 'Produto não encontrado' });
-    db.prepare('DELETE FROM estoque WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM estoque WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Produto deletado com sucesso' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao deletar produto' });
@@ -226,7 +226,7 @@ router.patch('/:id/vitrine', authenticateToken, (req, res) => {
     const produto = db.prepare('SELECT id, na_vitrine FROM estoque WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!produto) return res.status(404).json({ error: 'Produto não encontrado' });
     const novoValor = produto.na_vitrine ? 0 : 1;
-    db.prepare('UPDATE estoque SET na_vitrine = ? WHERE id = ?').run(novoValor, req.params.id);
+    db.prepare('UPDATE estoque SET na_vitrine = ? WHERE id = ? AND usuario_id = ?').run(novoValor, req.params.id, uid);
     res.json({ na_vitrine: novoValor, message: novoValor ? 'Produto adicionado à vitrine' : 'Produto removido da vitrine' });
   } catch (e) {
     res.status(500).json({ error: 'Erro ao atualizar vitrine' });

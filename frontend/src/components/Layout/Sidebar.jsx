@@ -9,7 +9,7 @@ import {
   DollarSign, LogOut, ChevronDown, ChevronLeft, ChevronRight,
   X, Shield, ShieldCheck, Tag, Plus, List, HelpCircle, MessageCircle,
   Smartphone, Settings, Truck, Wrench, CreditCard, QrCode,
-  FileText, Store, Receipt, CalendarCheck
+  FileText, Store, Receipt, CalendarCheck, Gift
 } from 'lucide-react';
 
 
@@ -84,6 +84,14 @@ const Sidebar = ({ isOpen, setIsOpen, isCollapsed, setIsCollapsed }) => {
       ]
     },
     { title: 'Agenda', icon: CalendarCheck, path: '/app/tasks' },
+    {
+      title: 'Fidelidade', icon: Gift,
+      submenu: [
+        { title: 'Clientes / Pontos', icon: Users, path: '/app/loyalty' },
+        { title: 'Prêmios', icon: Gift, path: '/app/loyalty/rewards' },
+        { title: 'Configurações', icon: Settings, path: '/app/loyalty/settings' },
+      ]
+    },
     perms.podeVerFinanceiro && {
       title: 'Financeiro', icon: DollarSign,
       submenu: [

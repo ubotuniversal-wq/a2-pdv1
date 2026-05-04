@@ -94,8 +94,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
 
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
 
-    vals.push(id);
-    db.prepare(`UPDATE clientes SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(id, uid);
+    db.prepare(`UPDATE clientes SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Cliente atualizado com sucesso' });
   } catch (e) {
     console.error('Erro ao atualizar cliente:', e);
@@ -110,7 +110,7 @@ router.delete('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const uid = req.user.ownerId;
     const cliente = db.prepare('SELECT id FROM clientes WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!cliente) return res.status(404).json({ error: 'Cliente não encontrado' });
-    db.prepare('DELETE FROM clientes WHERE id = ?').run(req.params.id);
+    db.prepare('DELETE FROM clientes WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Cliente removido com sucesso' });
   } catch (e) {
     console.error('Erro ao deletar cliente:', e);

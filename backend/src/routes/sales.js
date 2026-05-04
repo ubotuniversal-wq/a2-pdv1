@@ -201,8 +201,8 @@ router.delete('/:id', authenticateToken, checkRole(['gerente']), (req, res) => {
 
       for (const item of produtosArray) {
         if (!item.produto_id || !item.quantidade) continue;
-        // Verifica se o produto ainda existe no estoque antes de restaurar
-        const prod = db.prepare('SELECT id FROM estoque WHERE id = ?').get(item.produto_id);
+        // Verifica se o produto ainda existe no estoque e pertence ao tenant
+        const prod = db.prepare('SELECT id FROM estoque WHERE id = ? AND usuario_id = ?').get(item.produto_id, uid);
         if (prod) {
           db.prepare('UPDATE estoque SET quantidade = quantidade + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
             .run(item.quantidade, item.produto_id);

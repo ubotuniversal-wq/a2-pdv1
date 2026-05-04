@@ -46,8 +46,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const updates = []; const vals = [];
     fields.forEach(fld => { if (req.body[fld] !== undefined) { updates.push(`${fld} = ?`); vals.push(req.body[fld]); }});
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
-    updates.push('updated_at = CURRENT_TIMESTAMP'); vals.push(req.params.id);
-    req.tenantDb.prepare(`UPDATE fornecedores SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    updates.push('updated_at = CURRENT_TIMESTAMP'); vals.push(req.params.id, uid);
+    req.tenantDb.prepare(`UPDATE fornecedores SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Fornecedor atualizado' });
   } catch (e) { res.status(500).json({ error: 'Erro ao atualizar fornecedor' }); }
 });
@@ -57,7 +57,7 @@ router.delete('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const uid = req.user.ownerId;
     const f = req.tenantDb.prepare('SELECT id FROM fornecedores WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!f) return res.status(404).json({ error: 'Fornecedor não encontrado' });
-    req.tenantDb.prepare('DELETE FROM fornecedores WHERE id = ?').run(req.params.id);
+    req.tenantDb.prepare('DELETE FROM fornecedores WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Fornecedor removido' });
   } catch (e) { res.status(500).json({ error: 'Erro ao remover fornecedor' }); }
 });

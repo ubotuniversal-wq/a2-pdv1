@@ -45,6 +45,7 @@ import garantiaPublicaRoutes from './src/routes/garantiaPublica.js';
 import fiscalRoutes from './src/routes/fiscal.js';
 import tasksRoutes from './src/routes/tasks.js';
 import servicesRoutes from './src/routes/services.js';
+import loyaltyRoutes from './src/routes/loyalty.js';
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -138,6 +139,7 @@ app.use('/api/receivables', authenticateToken, tenantContext);
 app.use('/api/subscriptions', authenticateToken, tenantContext);
 app.use('/api/tasks', authenticateToken, tenantContext);
 app.use('/api/services', authenticateToken, tenantContext);
+app.use('/api/loyalty', authenticateToken, tenantContext);
 
 // ── Rotas protegidas (auth+tenantContext já aplicados acima) ─────────────────────────────────────────────
 app.use('/api/users', usersRoutes);
@@ -164,6 +166,7 @@ app.use('/api/receivables', receivablesRoutes);
 app.use('/api/subscriptions', subscriptionsRoutes);
 app.use('/api/tasks', tasksRoutes);
 app.use('/api/services', servicesRoutes);
+app.use('/api/loyalty', loyaltyRoutes);
 
 // ── Servir frontend React ─────────────────────────────────────────
 app.use(express.static(path.join(__dirname, 'dist')));

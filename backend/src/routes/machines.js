@@ -46,8 +46,8 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     const updates = []; const vals = [];
     fields.forEach(f => { if (req.body[f] !== undefined) { updates.push(`${f} = ?`); vals.push(req.body[f]); }});
     if (updates.length === 0) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
-    vals.push(req.params.id);
-    req.tenantDb.prepare(`UPDATE maquininhas SET ${updates.join(', ')} WHERE id = ?`).run(...vals);
+    vals.push(req.params.id, uid);
+    req.tenantDb.prepare(`UPDATE maquininhas SET ${updates.join(', ')} WHERE id = ? AND usuario_id = ?`).run(...vals);
     res.json({ message: 'Maquininha atualizada' });
   } catch (e) { res.status(500).json({ error: 'Erro ao atualizar maquininha' }); }
 });
@@ -57,7 +57,7 @@ router.delete('/:id', authenticateToken, (req, res) => {
     const uid = req.user.ownerId;
     const m = req.tenantDb.prepare('SELECT id FROM maquininhas WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
     if (!m) return res.status(404).json({ error: 'Maquininha não encontrada' });
-    req.tenantDb.prepare('DELETE FROM maquininhas WHERE id = ?').run(req.params.id);
+    req.tenantDb.prepare('DELETE FROM maquininhas WHERE id = ? AND usuario_id = ?').run(req.params.id, uid);
     res.json({ message: 'Maquininha removida' });
   } catch (e) { res.status(500).json({ error: 'Erro ao remover maquininha' }); }
 });
