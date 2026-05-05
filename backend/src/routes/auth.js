@@ -84,8 +84,8 @@ router.post('/login', authLimiter, validateRequest(loginSchema), async (req, res
       return res.status(401).json({ error: 'Email ou senha inválidos' });
     }
 
-    const adminEmail = process.env.ADMIN_EMAIL || 'admin@a2pdv.com';
-    const isSuperAdmin = email === adminEmail;
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@a2pdv.com').trim().toLowerCase();
+    const isSuperAdmin = email.trim().toLowerCase() === adminEmail;
 
     // Verificar status (exceto superadmin)
     if (!isSuperAdmin) {
