@@ -183,6 +183,11 @@ export async function initMasterDatabase() {
 
     adminExists = { id: result.lastInsertRowid, db_path: 'setup' };
     console.log('✅ Admin do SaaS criado:', adminEmail);
+  } else {
+    // Garante que a senha no banco esteja sempre sincronizada com as variáveis de ambiente
+    const hashedPassword = bcrypt.hashSync(adminPassword, 10);
+    masterDb.prepare('UPDATE tenants SET senha = ? WHERE id = ?').run(hashedPassword, adminExists.id);
+    console.log('✅ Senha do Admin sincronizada com as variáveis de ambiente.');
   }
 
   // Garantir que o banco do tenant admin existe e está com caminho correto
