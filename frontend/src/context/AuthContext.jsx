@@ -15,8 +15,10 @@ export const AuthProvider = ({ children }) => {
     if (storedUser && storedToken) {
       // Valida o token com o backend antes de setar o user
       api.get('/auth/verify')
-        .then(() => {
-          setUser(JSON.parse(storedUser));
+        .then((response) => {
+          const verifiedUser = response.data.user;
+          localStorage.setItem('user', JSON.stringify(verifiedUser));
+          setUser(verifiedUser);
         })
         .catch(() => {
           // Token inválido/expirado — limpa tudo
