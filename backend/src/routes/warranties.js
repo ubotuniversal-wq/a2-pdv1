@@ -48,6 +48,7 @@ function runMigrations(db) {
   try { db.exec(`ALTER TABLE garantias ADD COLUMN assinatura_data TEXT`); } catch {}
   try { db.exec(`ALTER TABLE garantias ADD COLUMN assinatura_ip TEXT`); } catch {}
   try { db.exec(`ALTER TABLE garantias ADD COLUMN assinatura_timestamp TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE garantias ADD COLUMN texto_termo TEXT`); } catch {}
 
   // Tabela de histórico de eventos da garantia
   db.exec(`
@@ -93,10 +94,11 @@ function runMigrations(db) {
         { ref_termo: 'Termo Notebook', tipo: 'especifico', tag: 'notebook', tempo_garantia: null, texto: '1. Abertura do equipamento pode revelar novos defeitos ocultos, exigindo orçamento adicional.\n2. Backup é de responsabilidade do cliente; a assistência não se responsabiliza por perda de arquivos ou dados armazenados.\n3. Em reparos de placa-mãe, há risco de falha irreversível, sem garantia de sucesso.' },
         { ref_termo: 'Garantia 90 dias', tipo: 'geral', tag: null, tempo_garantia: '90 dias', texto: 'A assistência técnica oferece garantia de 90 (noventa) dias para o serviço realizado e para as peças substituídas, conforme o Código de Defesa do Consumidor – CDC, Art. 26, inciso II.\n\nA garantia cobre:\n1. Defeitos relacionados ao serviço prestado.\n2. Peças substituídas que apresentem falhas de fabricação dentro do período de garantia.\n\nA Garantia não cobre:\n1. Novos defeitos ou problemas não relacionados ao serviço realizado.\n2. Danos causados por quedas, impactos, pressão, umidade, oxidação, infiltração de líquidos ou mau uso.\n3. Tentativa de reparo por terceiros.\n\nImportante: A garantia é válida apenas mediante apresentação deste comprovante.' },
         { ref_termo: 'Termo de Venda', tipo: 'venda', tag: null, tempo_garantia: null, texto: '1. A compra é definitiva, sem possibilidade de devolução após uso.\n2. A garantia cobre somente defeitos de fabricação, não incluindo mau uso, quedas, oxidação ou tentativas de reparo por terceiros.\n3. Peças de reposição podem ser originais ou compatíveis, conforme informado no orçamento.' },
+        { ref_termo: 'Termo de Garantia Padrão', tipo: 'geral', tag: null, tempo_garantia: '90 dias', texto: '✔ Garantia de 90 dias sobre os serviços realizados e peças substituídas, contados da data de retirada.\n\nA garantia NÃO cobre:\n• Danos por mau uso, queda ou contato com líquidos\n• Problemas não relacionados ao serviço realizado\n• Danos causados por atualizações de software/sistema\n• Partes externas (carcaça, tela protetora, botões)\n\nA garantia é válida somente mediante apresentação deste documento.\n\nDECLARAÇÃO DE RECEBIMENTO\n\nDeclaro que recebi o aparelho descrito nesta OS em perfeito estado de funcionamento, que o serviço foi explicado e que estou ciente dos termos de garantia acima.\n\nValor total pago: R$ __________\nForma de pagamento: ___________\n\nData de retirada: ____/____/________\n\nAssinatura do cliente: ___________________________' }
       ];
       const ins = db.prepare(`INSERT INTO warranty_templates (usuario_id, ref_termo, tipo, tag, texto, tempo_garantia, ativo, origem) VALUES (?, ?, ?, ?, ?, ?, 1, 'inforos')`);
       for (const t of defaultTemplates) ins.run(uid, t.ref_termo, t.tipo, t.tag, t.texto, t.tempo_garantia);
-      console.log('✅ 7 warranty templates padrão inseridos automaticamente.');
+      console.log('✅ 8 warranty templates padrão inseridos automaticamente.');
     }
   } catch (e) { console.warn('Seed templates warn:', e.message); }
 }
@@ -272,12 +274,13 @@ router.post('/from-os/:osId', authenticateToken, checkTrialStatus, (req, res) =>
     const qrToken = `${uid}-${os.id}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
     const descricao = os.servico_realizado || os.defeito_relatado || 'Serviço técnico realizado';
+    const texto_termo = req.body.texto_termo || null;
 
     const result = db.prepare(`
       INSERT INTO garantias (usuario_id, ordem_servico_id, cliente_id, numero_garantia,
-        tipo, descricao, dias_garantia, data_inicio, data_fim, qr_token)
-      VALUES (?,?,?,?,?,?,?,?,?,?)
-    `).run(uid, os.id, os.c_id || null, numeroGarantia, 'servico', descricao, diasGarantia, dataInicio, dataFim, qrToken);
+        tipo, descricao, dias_garantia, data_inicio, data_fim, qr_token, texto_termo)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    `).run(uid, os.id, os.c_id || null, numeroGarantia, 'servico', descricao, diasGarantia, dataInicio, dataFim, qrToken, texto_termo);
 
     res.status(201).json({
       message: 'Garantia gerada com sucesso!',
@@ -315,6 +318,13 @@ router.get('/:id/termo-html', authenticateToken, (req, res) => {
     `).get(req.params.id, uid);
 
     if (!g) return res.status(404).json({ error: 'Garantia não encontrada' });
+
+    let servicos = [];
+    let pecas = [];
+    if (g.ordem_servico_id) {
+      servicos = db.prepare('SELECT * FROM os_servicos WHERE ordem_servico_id = ?').all(g.ordem_servico_id);
+      pecas = db.prepare('SELECT * FROM os_pecas WHERE ordem_servico_id = ?').all(g.ordem_servico_id);
+    }
 
     const config = db.prepare('SELECT * FROM configuracoes_loja WHERE usuario_id = ?').get(uid) || {};
     const configGar = db.prepare('SELECT * FROM config_garantia WHERE usuario_id = ?').get(uid) || {
@@ -402,7 +412,7 @@ router.get('/:id/termo-html', authenticateToken, (req, res) => {
       </div>
     </div>
     <div class="doc-info">
-      <div class="doc-title">Termo de Garantia</div>
+      <div class="doc-title">Recibo e Garantia</div>
       <div class="doc-number">${g.numero_garantia}</div>
       ${g.numero_os ? `<div class="doc-number">OS: ${g.numero_os}</div>` : ''}
       <div><span class="badge-status">${g.status?.toUpperCase() || 'ATIVA'}</span></div>
@@ -443,20 +453,44 @@ router.get('/:id/termo-html', authenticateToken, (req, res) => {
     </div>
   </div>` : ''}
 
-  <!-- SERVIÇO REALIZADO -->
+  <!-- SERVIÇO REALIZADO E PEÇAS -->
   <div class="section">
-    <div class="section-title">Serviço Coberto pela Garantia</div>
-    <div class="clausulas-box" style="background:#f0fdf4; border-color:#86efac;">
+    <div class="section-title">Serviços Executados e Peças Substituídas</div>
+    ${servicos.length > 0 || pecas.length > 0 ? `
+    <table style="width:100%; border-collapse:collapse; font-size:8.5pt; margin-top:2mm; border: 1px solid #e5e7eb;">
+      <thead>
+        <tr style="background:#f3f4f6; text-align:left;">
+          <th style="padding: 2mm; border: 1px solid #e5e7eb;">Item / Serviço</th>
+          <th style="padding: 2mm; border: 1px solid #e5e7eb; width: 15%; text-align:center;">Qtd</th>
+          <th style="padding: 2mm; border: 1px solid #e5e7eb; width: 25%; text-align:right;">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${servicos.map(s => `<tr><td style="padding:2mm; border: 1px solid #e5e7eb;">${s.nome}</td><td style="padding:2mm; border: 1px solid #e5e7eb; text-align:center;">${s.quantidade}</td><td style="padding:2mm; border: 1px solid #e5e7eb; text-align:right;">R$ ${Number(s.preco * s.quantidade).toFixed(2).replace('.',',')}</td></tr>`).join('')}
+        ${pecas.map(p => `<tr><td style="padding:2mm; border: 1px solid #e5e7eb;">${p.nome}</td><td style="padding:2mm; border: 1px solid #e5e7eb; text-align:center;">${p.quantidade}</td><td style="padding:2mm; border: 1px solid #e5e7eb; text-align:right;">R$ ${Number(p.preco * p.quantidade).toFixed(2).replace('.',',')}</td></tr>`).join('')}
+      </tbody>
+      <tfoot>
+        <tr style="font-weight:bold; background:#f8fafc;">
+          <td colspan="2" style="padding:2mm; border: 1px solid #e5e7eb; text-align:right;">TOTAL PAGO:</td>
+          <td style="padding:2mm; border: 1px solid #e5e7eb; text-align:right; color:#1d4ed8;">R$ ${Number(g.valor_total).toFixed(2).replace('.',',')}</td>
+        </tr>
+      </tfoot>
+    </table>
+    ` : `
+    <div class="clausulas-box" style="background:#f0fdf4; border-color:#86efac; margin-top: 2mm;">
       ${g.descricao || g.servico_realizado || '—'}
     </div>
+    `}
     ${g.laudo_tecnico ? `<div style="margin-top:2mm;font-size:8pt;color:#555;"><b>Laudo técnico:</b> ${g.laudo_tecnico}</div>` : ''}
   </div>
 
   <!-- CLÁUSULAS DE GARANTIA -->
   <div class="section">
     <div class="section-title">Termos e Condições da Garantia</div>
-    <div class="clausulas-box">${configGar.clausulas || 'A garantia cobre defeitos de fabricação e erros de instalação.'}</div>
-    <div class="exclusoes-box">⚠️ <b>Exclusões:</b> ${configGar.exclusoes || 'Não cobre danos por mau uso, líquidos ou quedas.'}</div>
+    <div class="clausulas-box">
+      ${g.texto_termo ? g.texto_termo.replace(/\\n/g, '<br/>') : configGar.clausulas || 'A garantia cobre defeitos de fabricação e erros de instalação.'}
+    </div>
+    ${!g.texto_termo ? `<div class="exclusoes-box">⚠️ <b>Exclusões:</b> ${configGar.exclusoes || 'Não cobre danos por mau uso, líquidos ou quedas.'}</div>` : ''}
   </div>
 
   <!-- ASSINATURAS -->

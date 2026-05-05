@@ -129,12 +129,23 @@ const ServiceOrderDetail = () => {
   const [showGerarGarantiaModal, setShowGerarGarantiaModal] = useState(false);
   const [gerandoGarantia, setGerandoGarantia] = useState(false);
   const [garantiaGerada, setGarantiaGerada] = useState(null);
+  const [warrantyTemplates, setWarrantyTemplates] = useState([]);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
 
 
-  // Config da loja (logo, nome, endereço) para o print
   const [lojaConfig, setLojaConfig] = useState({});
 
-  useEffect(() => { fetchOrder(); fetchCatalogo(); fetchEstoque(); fetchLojaConfig(); }, [id]);
+  useEffect(() => { fetchOrder(); fetchCatalogo(); fetchEstoque(); fetchLojaConfig(); fetchTemplates(); }, [id]);
+
+  const fetchTemplates = async () => {
+    try {
+      const r = await api.get('/warranties/templates', { params: { ativo: '1' } });
+      setWarrantyTemplates(r.data || []);
+      const defaultTpl = r.data.find(t => t.ref_termo === 'Termo de Garantia Padrão');
+      if (defaultTpl) setSelectedTemplate(defaultTpl.id);
+      else if (r.data.length > 0) setSelectedTemplate(r.data[0].id);
+    } catch { /* sem templates */ }
+  };
 
   const fetchLojaConfig = async () => {
     try {
@@ -297,7 +308,11 @@ const ServiceOrderDetail = () => {
   const handleGerarGarantia = async (diasGarantia) => {
     setGerandoGarantia(true);
     try {
-      const r = await api.post(`/warranties/from-os/${id}`, { dias_garantia: diasGarantia });
+      const selectedTpl = warrantyTemplates.find(t => t.id == selectedTemplate);
+      const payload = { dias_garantia: diasGarantia };
+      if (selectedTpl) payload.texto_termo = selectedTpl.texto;
+
+      const r = await api.post(`/warranties/from-os/${id}`, payload);
       setGarantiaGerada(r.data);
       toast.success(`Garantia ${r.data.numero_garantia} gerada!`);
     } catch (e) { toast.error(e.response?.data?.error || 'Erro ao gerar garantia'); }
@@ -382,134 +397,244 @@ const ServiceOrderDetail = () => {
 
     const bodyOS = (via, isLoja = false) => `
       <div class="via-label">${via}</div>
-      <div class="topo">
-        <div class="topo-esq">
+      
+      <!-- CABEÇALHO PROFISSIONAL -->
+      <div class="header">
+        <div class="header-left">
           ${logoUrl ? `<img src="${logoUrl}" class="logo"/>` : ''}
-          <div>
+          <div class="header-info">
             <div class="loja-nome">${nomeLoja}</div>
             ${endereco ? `<div class="loja-det">${endereco}</div>` : ''}
-            ${telLoja  ? `<div class="loja-det">Tel: ${telLoja}</div>` : ''}
-            ${cnpj     ? `<div class="loja-det">CNPJ: ${cnpj}</div>` : ''}
+            ${telLoja ? `<div class="loja-det">Tel: ${telLoja}</div>` : ''}
+            ${cnpj ? `<div class="loja-det">CNPJ: ${cnpj}</div>` : ''}
           </div>
         </div>
-        <div class="topo-dir">
-          <div class="badge">OS ${order.numero_os}</div>
-          <div class="loja-det" style="margin-top:2px">${formatarData(order.data_entrada || order.created_at)} · ${getStatus(order.status).label}</div>
-          ${tags.length > 0 ? `<div style="margin-top:3px;display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${tags.map(t=>`<span style="background:${t.cor}22;color:${t.cor};border:1px solid ${t.cor}55;padding:1px 5px;border-radius:6px;font-size:6pt;font-weight:bold">${t.nome}</span>`).join('')}</div>` : ''}
+        <div class="header-right">
+          <div class="os-box">
+            <span class="os-label">ORDEM DE SERVIÇO</span>
+            <span class="os-number">${order.numero_os}</span>
+          </div>
+          <div class="os-meta">
+            <span class="os-date">${formatarData(order.data_entrada || order.created_at)}</span>
+            <span class="os-status status-${order.status}">${getStatus(order.status).label}</span>
+          </div>
+          ${tags.length > 0 ? `<div class="os-tags">${tags.map(t => `<span class="tag" style="background:${t.cor}20;color:${t.cor};border-color:${t.cor}50">${t.nome}</span>`).join('')}</div>` : ''}
         </div>
       </div>
-      <div class="g4">
-        <div class="f"><div class="lb">Cliente</div><div class="v">${order.cliente_nome || 'Consumidor Final'}</div></div>
-        <div class="f"><div class="lb">Telefone</div><div class="v">${order.cliente_telefone || '-'}</div></div>
-        <div class="f"><div class="lb">Técnico</div><div class="v">${order.funcionario_nome || '-'}</div></div>
-        <div class="f"><div class="lb">Equipamento</div><div class="v">${[order.categoria, order.marca, order.modelo].filter(Boolean).join(' ') || '-'}</div></div>
+      
+      <!-- DADOS DO CLIENTE -->
+      <div class="section">
+        <div class="section-title">📋 Dados do Cliente</div>
+        <div class="grid-3">
+          <div class="field"><div class="field-label">Cliente</div><div class="field-value">${order.cliente_nome || 'Consumidor Final'}</div></div>
+          <div class="field"><div class="field-label">Telefone</div><div class="field-value">${order.cliente_telefone || '-'}</div></div>
+          <div class="field"><div class="field-label">Técnico</div><div class="field-value">${order.funcionario_nome || '-'}</div></div>
+        </div>
+        ${!isLoja && order.data_prevista ? `
+        <div class="previsao-box">
+          <span class="previsao-icon">📅</span>
+          <span class="previsao-text">Previsão de Entrega: <strong>${formatarData(order.data_prevista)}</strong></span>
+        </div>` : ''}
       </div>
-      <div class="g4">
-        <div class="f"><div class="lb">IMEI 1</div><div class="v">${order.imei || '-'}</div></div>
-        <div class="f"><div class="lb">IMEI 2</div><div class="v">${order.imei2 || '-'}</div></div>
-        <div class="f" style="grid-column:span 2"><div class="lb">Defeito Relatado</div><div class="v">${order.defeito_relatado || '-'}</div></div>
+      
+      <!-- EQUIPAMENTO -->
+      <div class="section">
+        <div class="section-title">📱 Equipamento</div>
+        <div class="grid-4">
+          <div class="field"><div class="field-label">Tipo</div><div class="field-value">${order.categoria || '-'}</div></div>
+          <div class="field"><div class="field-label">Marca/Modelo</div><div class="field-value">${[order.marca, order.modelo].filter(Boolean).join(' ') || '-'}</div></div>
+          <div class="field"><div class="field-label">IMEI 1</div><div class="field-value">${order.imei || '-'}</div></div>
+          <div class="field"><div class="field-label">IMEI 2</div><div class="field-value">${order.imei2 || '-'}</div></div>
+        </div>
+        <div class="grid-2" style="margin-top:3px">
+          <div class="field"><div class="field-label">Defeito Relatado</div><div class="field-value">${order.defeito_relatado || '-'}</div></div>
+          <div class="field"><div class="field-label">Acessórios</div><div class="field-value">${order.acessorios || '-'}</div></div>
+        </div>
       </div>
+      
       ${isLoja && (order.senha_dispositivo || order.senha_padrao_grade || order.senha_conta_online) ? `
-      <div class="sec" style="background:#7c3aed">🔐 Senha do Dispositivo (uso interno)</div>
-      <div style="display:flex;align-items:flex-start;gap:8px;background:#faf5ff;padding:4px;border:1px solid #e9d5ff;border-radius:3px;margin-bottom:3px">
-        <div style="flex:1">
-          ${order.senha_dispositivo ? `<div class="f" style="margin-bottom:3px"><div class="lb">PIN / Senha</div><div class="v" style="color:#7c3aed;font-weight:bold;font-size:9pt">${order.senha_dispositivo}</div></div>` : ''}
-          ${order.senha_conta_online ? `<div class="f"><div class="lb">iCloud / Google Account</div><div class="v" style="color:#7c3aed;font-weight:bold">${order.senha_conta_online}</div></div>` : ''}
-          ${!order.senha_dispositivo && !order.senha_conta_online ? `<div class="v" style="color:#aaa;font-size:6pt">Veja o padrão ao lado →</div>` : ''}
+      <!-- SENHAS (SOMENTE VIA LOJA) -->
+      <div class="section">
+        <div class="section-title password">🔐 Senhas do Dispositivo</div>
+        <div class="password-box">
+          <div class="password-grid">
+            ${order.senha_dispositivo ? `<div class="field"><div class="field-label">PIN / Senha</div><div class="field-value password-value">${order.senha_dispositivo}</div></div>` : ''}
+            ${order.senha_conta_online ? `<div class="field"><div class="field-label">Conta (iCloud/Google)</div><div class="field-value password-value">${order.senha_conta_online}</div></div>` : ''}
+            ${order.senha_padrao_grade ? (() => {
+              let pts;
+              try { pts = typeof order.senha_padrao_grade === 'string' ? JSON.parse(order.senha_padrao_grade) : order.senha_padrao_grade; } catch { pts = []; }
+              if (!Array.isArray(pts) || pts.length === 0) return '';
+              const S = 50, pad = 8, step = (S - 2*pad) / 2;
+              const cx = i => pad + (i % 3) * step;
+              const cy = i => pad + Math.floor(i / 3) * step;
+              const lines = pts.slice(1).map((p, idx) => `<line x1="${cx(pts[idx])}" y1="${cy(pts[idx])}" x2="${cx(p)}" y2="${cy(p)}" stroke="#7c3aed" stroke-width="2" stroke-linecap="round"/>`).join('');
+              const dots = Array.from({length:9}, (_,i) => {
+                const active = pts.includes(i);
+                const isFirst = pts[0] === i;
+                return `<circle cx="${cx(i)}" cy="${cy(i)}" r="${active ? 3.5 : 2}" fill="${active ? (isFirst ? '#5b21b6' : '#7c3aed') : '#e5e7eb'}" stroke="${active ? '#7c3aed' : '#d1d5db'}" stroke-width="1"/>
+                ${active ? `<text x="${cx(i)}" y="${cy(i)+0.5}" text-anchor="middle" dominant-baseline="middle" font-size="3.5" fill="white" font-weight="bold">${pts.indexOf(i)+1}</text>` : ''}`;
+              }).join('');
+              return `<div class="pattern-container"><div style="font-size:5pt;color:#9ca3af;margin-bottom:2px">Padrão (${pts.length} pontos)</div><svg width="${S}" height="${S}" style="border:1px solid #e9d5ff;border-radius:4px;background:#f5f0ff">${lines}${dots}</svg></div>`;
+            })() : ''}
+          </div>
         </div>
-        ${order.senha_padrao_grade ? (() => {
-          let pts;
-          try { pts = typeof order.senha_padrao_grade === 'string' ? JSON.parse(order.senha_padrao_grade) : order.senha_padrao_grade; } catch { pts = []; }
-          if (!Array.isArray(pts) || pts.length === 0) return '';
-          // Grade 3x3: ponto i → col=i%3, row=Math.floor(i/3)
-          const S = 60; // tamanho do SVG
-          const pad = 10;
-          const step = (S - 2*pad) / 2;
-          const cx = i => pad + (i % 3) * step;
-          const cy = i => pad + Math.floor(i / 3) * step;
-          const lines = pts.slice(1).map((p, idx) => {
-            const prev = pts[idx];
-            return `<line x1="${cx(prev)}" y1="${cy(prev)}" x2="${cx(p)}" y2="${cy(p)}" stroke="#7c3aed" stroke-width="2" stroke-linecap="round"/>`;
-          }).join('');
-          const dots = Array.from({length:9}, (_,i) => {
-            const active = pts.includes(i);
-            const isFirst = pts[0] === i;
-            return `<circle cx="${cx(i)}" cy="${cy(i)}" r="${active ? 4 : 2.5}" fill="${active ? (isFirst ? '#4f20b5' : '#7c3aed') : '#ddd'}" stroke="${active ? '#7c3aed' : '#ccc'}" stroke-width="1"/>
-            ${active ? `<text x="${cx(i)}" y="${cy(i)+0.5}" text-anchor="middle" dominant-baseline="middle" font-size="4" fill="white" font-weight="bold">${pts.indexOf(i)+1}</text>` : ''}`;
-          }).join('');
-          return `<div style="text-align:center">
-            <div style="font-size:6pt;color:#999;margin-bottom:1px">Padrão (${pts.length} pontos)</div>
-            <svg width="${S}" height="${S}" style="border:1px solid #e9d5ff;border-radius:4px;background:#f5f0ff">
-              ${lines}${dots}
-            </svg>
-          </div>`;
-        })() : ''}
       </div>` : ''}
+      
       ${checklist.length > 0 ? `
-      <div class="sec">Checklist de Entrada</div>
-      <div class="cl-grid">${checklist.map(i => {
-        if (typeof i === 'string') {
-          const isDefeito = i.includes('DEFEITO');
-          return `<div class="ci"><span class="${isDefeito ? 'ci-nok' : 'ci-ok'}">${isDefeito ? '✗' : '✓'}</span> ${i}</div>`;
-        }
-        const nok = i.estado==='nok'||i.estado==='defeito'||i.estado===2;
-        const na  = i.estado==='na';
-        const nome = i.item||i.nome||String(i);
-        return `<div class="ci"><span class="${nok ? 'ci-nok' : na ? '' : 'ci-ok'}" style="${na ? 'color:#999' : ''}">${nok ? '✗' : na ? '—' : '✓'}</span> ${nome}</div>`;
-      }).join('')}</div>` : ''}
-      ${servicos.length > 0 ? `
-      <div class="sec">Serviços</div>
-      <table><thead><tr><th>Serviço</th><th class="tr">Qtd</th><th class="tr">Unit.</th><th class="tr">Total</th></tr></thead>
-      <tbody>${servicos.map(s=>`<tr><td>${s.nome}</td><td class="tr">${s.quantidade}</td><td class="tr">${formatMoney(s.preco)}</td><td class="tr">${formatMoney(s.preco*s.quantidade)}</td></tr>`).join('')}</tbody></table>` : ''}
-      ${pecas.length > 0 ? `
-      <div class="sec">Peças</div>
-      <table><thead><tr><th>Peça</th><th class="tr">Qtd</th><th class="tr">Unit.</th><th class="tr">Total</th></tr></thead>
-      <tbody>${pecas.map(p=>`<tr><td>${p.nome}</td><td class="tr">${p.quantidade}</td><td class="tr">${formatMoney(p.preco)}</td><td class="tr">${formatMoney(p.preco*p.quantidade)}</td></tr>`).join('')}</tbody></table>` : ''}
-      <div class="totais">
-        ${valorDesconto > 0 ? `<span>Desconto: -${formatMoney(valorDesconto)}</span>` : ''}
-        ${taxaAnalise > 0 ? `<span>Diagnóstico: ${formatMoney(taxaAnalise)}</span>` : ''}
-        <span class="total-final">TOTAL: ${formatMoney(taxaAnalise > 0 ? totalComTaxa : totalFinal)}</span>
+      <!-- CHECKLIST -->
+      <div class="section">
+        <div class="section-title">✅ Checklist de Entrada</div>
+        <div class="checklist-grid">${checklist.map(i => {
+          if (typeof i === 'string') {
+            const isDefeito = i.includes('DEFEITO');
+            return `<div class="check-item ${isDefeito ? 'defeito' : 'ok'}"><span class="check-icon">${isDefeito ? '✗' : '✓'}</span> ${i}</div>`;
+          }
+          const nok = i.estado === 'nok' || i.estado === 'defeito' || i.estado === 2;
+          const na = i.estado === 'na';
+          const nome = i.item || i.nome || String(i);
+          return `<div class="check-item ${nok ? 'defeito' : na ? 'na' : 'ok'}"><span class="check-icon">${nok ? '✗' : na ? '—' : '✓'}</span> ${nome}</div>`;
+        }).join('')}</div>
+      </div>` : ''}
+      
+      ${servicos.length > 0 || pecas.length > 0 ? `
+      <!-- SERVIÇOS E PEÇAS -->
+      <div class="section">
+        <div class="section-title">🔧 Serviços e Peças</div>
+        ${servicos.length > 0 ? `
+        <table class="items-table"><thead><tr><th>Serviço</th><th class="tr">Qtd</th><th class="tr">Unit.</th><th class="tr">Total</th></tr></thead>
+        <tbody>${servicos.map(s => `<tr><td>${s.nome}</td><td class="tr">${s.quantidade}</td><td class="tr">${formatMoney(s.preco)}</td><td class="tr">${formatMoney(s.preco * s.quantidade)}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${pecas.length > 0 ? `
+        <table class="items-table"><thead><tr><th>Peça</th><th class="tr">Qtd</th><th class="tr">Unit.</th><th class="tr">Total</th></tr></thead>
+        <tbody>${pecas.map(p => `<tr><td>${p.nome}</td><td class="tr">${p.quantidade}</td><td class="tr">${formatMoney(p.preco)}</td><td class="tr">${formatMoney(p.preco * p.quantidade)}</td></tr>`).join('')}</tbody></table>` : ''}
+      </div>` : ''}
+      
+      ${!isLoja && order.observacoes ? `
+      <!-- OBSERVAÇÕES -->
+      <div class="section">
+        <div class="section-title">📝 Observações</div>
+        <div class="observacoes">${order.observacoes}</div>
+      </div>` : ''}
+      
+      <!-- TOTAIS -->
+      <div class="totais-box">
+        ${valorDesconto > 0 ? `<div class="total-row"><span>Desconto</span><span class="desconto">-${formatMoney(valorDesconto)}</span></div>` : ''}
+        ${taxaAnalise > 0 ? `<div class="total-row"><span>Taxa Diagnóstico</span><span>${formatMoney(taxaAnalise)}</span></div>` : ''}
+        <div class="total-row principal">
+          <span>TOTAL A PAGAR</span>
+          <span class="total-valor">${formatMoney(taxaAnalise > 0 ? totalComTaxa : totalFinal)}</span>
+        </div>
       </div>
-      <div class="garantia"><strong>Garantia:</strong> ${order.garantia_dias && parseInt(order.garantia_dias) > 0 ? `${order.garantia_dias} dias a partir da entrega.` : 'Conforme negociado.'} A garantia cobre exclusivamente o defeito reparado.</div>
-      <div class="assin"><div class="a">Assinatura do Cliente</div><div class="a">Assinatura do Responsável</div></div>
+      
+      ${!isLoja ? `
+      <!-- GARANTIA -->
+      <div class="garantia-box">
+        <div class="garantia-icon">🛡️</div>
+        <div class="garantia-text">
+          <strong>Termos e Garantias:</strong> ${order.garantia_dias && parseInt(order.garantia_dias) > 0 ? `Garantia de ${order.garantia_dias} dias a partir da entrega. A garantia cobre exclusivamente o defeito reparado.` : 'Garantia conforme negociado. A garantia cobre exclusivamente o defeito reparado.'}<br/>
+          O cliente será notificado quando o aparelho estiver pronto. Após a notificação, o equipamento ficará disponível para retirada por até 90 dias sem custos adicionais de armazenagem. Decorridos 180 dias da notificação sem retirada ou pagamento, o equipamento poderá ser destinado para descarte eletrônico ou reaproveitamento de peças, conforme PL 4.668/16 e legislação de resíduos eletrônicos vigente (Lei 12.305/2010).
+        </div>
+      </div>` : ''}
+      
+      <!-- ASSINATURAS -->
+      <div class="assinaturas">
+        <div class="assin-box"><div class="assin-line"></div><div class="assin-label">Assinatura do Cliente</div></div>
+        <div class="assin-box"><div class="assin-line"></div><div class="assin-label">Assinatura do Responsável</div></div>
+      </div>
     `;
 
     const html = `<html><head><title> </title><style>
-      @page{size:A4 ${duasVias ? 'landscape' : 'portrait'};margin:6mm 8mm 6mm 8mm}
-      *{box-sizing:border-box;font-family:Arial,sans-serif;font-size:7pt;margin:0;padding:0}
-      body{margin:0}
+      @page{size:A4 ${duasVias ? 'landscape' : 'portrait'};margin:5mm 6mm 5mm 6mm}
+      *{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;margin:0;padding:0}
+      body{margin:0;background:#fff}
       .folha{display:${duasVias ? 'flex' : 'block'};gap:0;width:100%;height:100%}
-      .via{${duasVias ? 'flex:1;padding:0 6px;' : ''}}
-      .via:first-child{${duasVias ? 'border-right:2px dashed #bbb;padding-right:8px;' : ''}}
-      .via:last-child{${duasVias ? 'padding-left:8px;' : ''}}
-      .via-label{text-align:center;font-size:6pt;color:#999;text-transform:uppercase;letter-spacing:1px;border:1px solid #ddd;border-radius:4px;padding:1px 6px;width:fit-content;margin:0 auto 3px}
-      .topo{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #222;padding-bottom:3px;margin-bottom:3px}
-      .topo-esq{display:flex;align-items:center;gap:5px}
-      .logo{height:28px;width:auto;object-fit:contain}
-      .loja-nome{font-size:9pt;font-weight:bold;color:#111}
-      .loja-det{font-size:6pt;color:#555}
-      .topo-dir{text-align:right}
-      .badge{background:#dbeafe;color:#1d4ed8;font-size:8pt;font-weight:bold;padding:2px 7px;border-radius:6px;display:inline-block}
-      .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:3px}
-      .g2{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;margin-bottom:3px}
-      .f .lb{font-size:6pt;color:#999;text-transform:uppercase}
-      .f .v{font-weight:600;border-bottom:1px solid #eee;padding-bottom:1px;font-size:7pt}
-      .sec{font-size:6.5pt;font-weight:bold;color:#fff;background:#444;padding:2px 5px;margin:3px 0 2px;text-transform:uppercase}
-      table{width:100%;border-collapse:collapse;margin-bottom:2px}
-      th{background:#f5f5f5;font-size:6.5pt;padding:1.5px 4px;text-align:left;border:1px solid #ddd}
-      td{padding:2px 4px;border-bottom:1px solid #eee;font-size:6.5pt;border:1px solid #eee}
+      .via{${duasVias ? 'flex:1;padding:0 5px;' : ''}}
+      .via:first-child{${duasVias ? 'border-right:2px dashed #cbd5e1;padding-right:6px;' : ''}}
+      .via:last-child{${duasVias ? 'padding-left:6px;' : ''}}
+      .via-label{text-align:center;font-size:5.5pt;color:#64748b;text-transform:uppercase;letter-spacing:1.5px;border:1px solid #e2e8f0;border-radius:4px;padding:2px 8px;width:fit-content;margin:0 auto 4px;background:#f8fafc}
+      
+      /* Header */
+      .header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #3b82f6;padding-bottom:4px;margin-bottom:6px}
+      .header-left{display:flex;align-items:center;gap:6px}
+      .logo{height:32px;width:auto;object-fit:contain;border-radius:4px}
+      .header-info{}
+      .loja-nome{font-size:10pt;font-weight:800;color:#1e293b;letter-spacing:-0.3px}
+      .loja-det{font-size:5.5pt;color:#64748b;line-height:1.3}
+      .header-right{text-align:right}
+      .os-box{display:inline-block;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;padding:3px 10px;border-radius:6px;text-align:center}
+      .os-label{font-size:5pt;display:block;opacity:0.9;letter-spacing:0.5px}
+      .os-number{font-size:11pt;font-weight:800;letter-spacing:1px}
+      .os-meta{margin-top:3px;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+      .os-date{font-size:5.5pt;color:#64748b}
+      .os-status{font-size:5pt;padding:1px 5px;border-radius:10px;font-weight:600}
+      .status-pendente{background:#fef3c7;color:#d97706}
+      .status-em_andamento,.status-analise{background:#dbeafe;color:#1d4ed8}
+      .status-concluido{background:#d1fae5;color:#059669}
+      .status-cancelado{background:#fee2e2;color:#dc2626}
+      .os-tags{display:flex;gap:3px;justify-content:flex-end;margin-top:3px;flex-wrap:wrap}
+      .tag{font-size:5pt;padding:1px 4px;border-radius:3px;border:1px solid;font-weight:500}
+      
+      /* Sections */
+      .section{margin-bottom:5px}
+      .section-title{font-size:7pt;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:0.8px;border-bottom:1px solid #e2e8f0;padding-bottom:2px;margin-bottom:4px;display:flex;align-items:center;gap:3px}
+      .section-title.password{background:#f5f3ff;color:#7c3aed;border-bottom-color:#ede9fe}
+      
+      /* Grid */
+      .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+      .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+      .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+      
+      /* Previsão Entrega (só cliente) */
+      .previsao-box{display:inline-flex;align-items:center;gap:6px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:4px;padding:4px 8px;margin-top:4px}
+      .previsao-icon{font-size:10pt}
+      .previsao-text{font-size:6.5pt;color:#0369a1}
+      .previsao-text strong{color:#0284c7}
+      .field{}
+      .field-label{font-size:5pt;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:1px}
+      .field-value{font-size:7pt;font-weight:600;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:1px;min-height:8px}
+      .field-value.password-value{color:#7c3aed;font-weight:700;font-size:8pt}
+      
+      /* Password Box */
+      .password-box{background:#faf5ff;border:1px solid #ede9fe;border-radius:4px;padding:4px}
+      .password-grid{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+      .pattern-container{text-align:center;margin-left:auto}
+      
+      /* Checklist */
+      .checklist-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:4px}
+      .check-item{font-size:6pt;display:flex;align-items:center;gap:3px;padding:2px 4px;background:#fff;border-radius:3px}
+      .check-icon{font-size:7pt;font-weight:700;width:12px;text-align:center}
+      .check-item.ok{color:#059669}
+      .check-item.defeito{color:#dc2626;background:#fef2f2}
+      .check-item.na{color:#94a3b8}
+      
+      /* Tables */
+      .items-table{width:100%;border-collapse:collapse;margin-bottom:4px;font-size:6.5pt}
+      .items-table th{background:#f1f5f9;font-size:6pt;padding:3px 4px;text-align:left;border:1px solid #e2e8f0;color:#475569;font-weight:600;text-transform:uppercase}
+      .items-table td{padding:3px 4px;border:1px solid #e2e8f0;color:#334155}
+      .items-table tr:nth-child(even){background:#f8fafc}
       .tr{text-align:right}
-      .cl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 4px;margin:3px 0;border:1px solid #eee;padding:3px;border-radius:3px}
-      .ci{font-size:7pt;display:flex;align-items:center;gap:3px;padding:1.5px 2px;border-bottom:1px dotted #f0f0f0}
-      .ci-ok{color:#16a34a;font-size:8pt;font-weight:bold}
-      .ci-nok{color:#dc2626;font-size:8pt;font-weight:bold}
-      .totais{text-align:right;margin-top:2px;display:flex;justify-content:flex-end;gap:10px;align-items:baseline;border-top:1.5px solid #333;padding-top:2px}
-      .totais span{font-size:6.5pt;color:#666}
-      .total-final{font-size:11pt;font-weight:bold;color:#1d4ed8 !important}
-      .garantia{margin-top:3px;padding:3px 5px;background:#f9f9f9;border:1px solid #ddd;border-radius:3px;font-size:6pt;color:#555;line-height:1.3}
-      .assin{display:flex;gap:10mm;margin-top:6px}
-      .a{flex:1;border-top:1px solid #333;padding-top:2px;font-size:6pt;color:#666;text-align:center}
-      .sep{border:none;border-top:2px dashed #bbb;margin:5px 0}
+      
+      /* Observações */
+      .observacoes{background:#fffbeb;border:1px solid #fcd34d;border-radius:4px;padding:4px;font-size:6.5pt;color:#92400e;line-height:1.4}
+      
+      /* Totais */
+      .totais-box{background:#f8fafc;border:2px solid #3b82f6;border-radius:6px;padding:6px 8px;margin-top:4px}
+      .total-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-size:7pt;color:#64748b}
+      .total-row.principal{border-top:1px solid #e2e8f0;margin-top:3px;padding-top:3px}
+      .total-row.principal span:first-child{font-weight:700;color:#1e293b;text-transform:uppercase;font-size:8pt}
+      .desconto{color:#dc2626;font-weight:600}
+      .total-valor{font-size:14pt;font-weight:800;color:#3b82f6 !important}
+      
+      /* Garantia */
+      .garantia-box{display:flex;align-items:flex-start;gap:6px;margin-top:4px;padding:5px;background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:1px solid #a7f3d0;border-radius:4px}
+      .garantia-icon{font-size:12pt}
+      .garantia-text{font-size:6pt;color:#065f46;line-height:1.4}
+      .garantia-text strong{color:#047857}
+      
+      /* Assinaturas */
+      .assinaturas{display:flex;gap:12mm;margin-top:8px}
+      .assin-box{flex:1}
+      .assin-line{border-top:1.5px solid #334155;margin-top:12px}
+      .assin-label{font-size:5.5pt;color:#64748b;text-align:center;font-weight:500}
     </style></head><body>
       <div class="folha">
         <div class="via">${bodyOS('1ª Via — Cliente', false)}</div>
@@ -1282,6 +1407,19 @@ const ServiceOrderDetail = () => {
                     </button>
                   ))}
                 </div>
+
+                {warrantyTemplates.length > 0 && (
+                  <div className="mt-4">
+                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Modelo do Termo de Garantia</label>
+                    <select value={selectedTemplate} onChange={e => setSelectedTemplate(e.target.value)}
+                      className="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-white outline-none focus:border-emerald-400">
+                      {warrantyTemplates.map(t => (
+                        <option key={t.id} value={t.id}>{t.ref_termo}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 {gerandoGarantia && (
                   <div className="flex items-center justify-center gap-2 text-emerald-600">
                     <RefreshCw className="w-4 h-4 animate-spin"/>
