@@ -42,7 +42,6 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
 
       toast.success('Login realizado com sucesso!');
-      window.location.href = '/app/dashboard';
       return { success: true };
     } catch (error) {
       const message = error.response?.data?.error || 'Erro ao fazer login';

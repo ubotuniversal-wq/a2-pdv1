@@ -1,7 +1,7 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import { checkTrialStatus } from '../middleware/checkTrialStatus.js';
-import { checkRole, limiteDescontoPorFuncao } from '../middleware/checkRole.js';
+import { checkRole, limiteDescontoPorFuncao, requireManagerPassword } from '../middleware/checkRole.js';
 import { generateReceipt } from '../utils/pdfGenerator.js';
 
 const router = express.Router();
@@ -185,7 +185,7 @@ router.put('/:id', authenticateToken, checkRole(['gerente']), (req, res) => {
 });
 
 // ── DELETE /:id ───────────────────────────────────────────────────
-router.delete('/:id', authenticateToken, checkRole(['gerente']), (req, res) => {
+router.delete('/:id', authenticateToken, checkRole(['gerente']), requireManagerPassword, (req, res) => {
   try {
     const db = req.tenantDb;
     const uid = req.user.ownerId;

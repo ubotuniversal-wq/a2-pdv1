@@ -231,6 +231,8 @@ const ServiceOrdersList = () => {
 
   useEffect(() => { fetchOrders(); }, [statusFilter, dateFrom, dateTo]);
 
+  const [managerPassword, setManagerPassword] = useState('');
+
   const fetchOrders = async () => {
     setLoading(true);
     try {
@@ -245,18 +247,28 @@ const ServiceOrdersList = () => {
   };
 
   const handleStatusChange = async (id, newStatus, motivo) => {
+    if (newStatus === 'cancelado' && !managerPassword) {
+      toast.error('A senha de autorização é obrigatória para cancelar.');
+      return;
+    }
     try {
-      await api.put(`/service-orders/${id}/status`, { status: newStatus, motivo });
+      await api.put(`/service-orders/${id}/status`, { status: newStatus, motivo, manager_password: managerPassword });
       toast.success('Status atualizado!');
+      setManagerPassword('');
       fetchOrders();
     } catch (e) { toast.error(e.response?.data?.error || 'Erro ao atualizar status'); }
   };
 
   const handleDelete = async (id) => {
+    if (!managerPassword) {
+      toast.error('A senha de autorização é obrigatória para excluir.');
+      return;
+    }
     try {
-      await api.delete(`/service-orders/${id}`);
+      await api.delete(`/service-orders/${id}`, { data: { manager_password: managerPassword } });
       setOrders(prev => prev.filter(o => o.id !== id));
       toast.success('OS removida com sucesso');
+      setManagerPassword('');
     } catch (e) { toast.error(e.response?.data?.error || 'Erro ao remover OS'); }
     finally { setDeleteTarget(null); }
   };
@@ -820,8 +832,13 @@ const ServiceOrdersList = () => {
                 placeholder="Ex: cliente desistiu, peça indisponível..."
                 className="input-field text-sm resize-none w-full"/>
             </div>
+            <div>
+              <label className="block text-xs font-medium text-red-500 mb-1">Senha de Autorização</label>
+              <input type="password" value={managerPassword} onChange={e => setManagerPassword(e.target.value)}
+                placeholder="Senha do gerente/dono" className="input-field text-sm w-full"/>
+            </div>
             <div className="flex gap-3">
-              <button onClick={() => { setCancelTarget(null); setCancelMotivo(''); }}
+              <button onClick={() => { setCancelTarget(null); setCancelMotivo(''); setManagerPassword(''); }}
                 className="flex-1 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-semibold">
                 Voltar
               </button>
@@ -847,8 +864,13 @@ const ServiceOrdersList = () => {
               {' — '}Esta ação é permanente e não pode ser desfeita.
               {deleteTarget.valor_total > 0 && ' As peças utilizadas terão o estoque restaurado.'}
             </p>
+            <div>
+              <label className="block text-xs font-medium text-red-500 mb-1 text-left">Senha de Autorização</label>
+              <input type="password" value={managerPassword} onChange={e => setManagerPassword(e.target.value)}
+                placeholder="Senha do gerente/dono" className="input-field text-sm w-full"/>
+            </div>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteTarget(null)}
+              <button onClick={() => { setDeleteTarget(null); setManagerPassword(''); }}
                 className="flex-1 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 text-sm font-semibold">
                 Cancelar
               </button>

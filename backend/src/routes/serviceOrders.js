@@ -1,7 +1,7 @@
 import express from 'express';
 import { authenticateToken } from '../middleware/auth.js';
 import { checkTrialStatus } from '../middleware/checkTrialStatus.js';
-import { checkRole } from '../middleware/checkRole.js';
+import { checkRole, requireManagerPassword } from '../middleware/checkRole.js';
 
 const router = express.Router();
 
@@ -181,7 +181,7 @@ router.post('/', authenticateToken, checkTrialStatus, (req, res) => {
   }
 });
 
-router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
+router.put('/:id', authenticateToken, checkTrialStatus, async (req, res) => {
   try {
     const db = req.tenantDb;
     migrarColunasOS(db); // garante colunas antes de update
@@ -192,7 +192,23 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
     // Apenas dono e gerente podem cancelar uma OS
     if (req.body.status === 'cancelada') {
       if (req.user.isEmployee && req.user.funcao !== 'gerente') {
-        return res.status(403).json({ error: 'Apenas o gerente ou dono pode cancelar uma OS' });
+        const { manager_password } = req.body;
+        let pwdValid = false;
+        if (manager_password) {
+          const bcrypt = (await import('bcryptjs')).default;
+          const masterDb = (await import('../config/masterDatabase.js')).default;
+          const tenant = masterDb.prepare('SELECT senha FROM tenants WHERE id = ?').get(req.user.tenantId);
+          if (tenant && await bcrypt.compare(manager_password, tenant.senha)) pwdValid = true;
+          if (!pwdValid && req.tenantDb) {
+            const managers = req.tenantDb.prepare("SELECT id, senha FROM funcionarios WHERE funcao = 'gerente' AND ativo = 1").all();
+            for (const m of managers) {
+              if (m.senha && await bcrypt.compare(manager_password, m.senha)) { pwdValid = true; break; }
+            }
+          }
+        }
+        if (!pwdValid) {
+          return res.status(403).json({ error: 'Acesso negado. Requer senha de aprovação de gerente.', requires_manager_password: true });
+        }
       }
     }
     const fields = ['cliente_id','funcionario_id','equipamento','marca','modelo','numero_serie','cor','imei','imei2',
@@ -219,7 +235,7 @@ router.put('/:id', authenticateToken, checkTrialStatus, (req, res) => {
 });
 
 // ── Atualizar apenas o STATUS da OS ────────────────────────────
-router.put('/:id/status', authenticateToken, checkTrialStatus, (req, res) => {
+router.put('/:id/status', authenticateToken, checkTrialStatus, async (req, res) => {
   try {
     const db  = req.tenantDb;
     const uid = req.user.ownerId;
@@ -230,9 +246,25 @@ const VALID_STATUS = ['aguardando','em_analise','aprovado','aguardando_peca','em
       return res.status(400).json({ error: `Status inválido: ${status}` });
     }
 
-    // Apenas gerente/dono pode cancelar
-    if (status === 'cancelado' && req.user.isEmployee && req.user.funcao !== 'gerente') {
-      return res.status(403).json({ error: 'Apenas gerentes podem cancelar uma OS' });
+    // Cancelar OS exige senha de autorização SEMPRE (dono e gerente incluídos)
+    if (status === 'cancelado') {
+      const { manager_password } = req.body;
+      let pwdValid = false;
+      if (manager_password) {
+        const bcrypt = (await import('bcryptjs')).default;
+        const masterDb = (await import('../config/masterDatabase.js')).default;
+        const tenant = masterDb.prepare('SELECT senha FROM tenants WHERE id = ?').get(req.user.tenantId);
+        if (tenant && await bcrypt.compare(manager_password, tenant.senha)) pwdValid = true;
+        if (!pwdValid && req.tenantDb) {
+          const managers = req.tenantDb.prepare("SELECT id, senha FROM funcionarios WHERE funcao = 'gerente' AND ativo = 1").all();
+          for (const m of managers) {
+            if (m.senha && await bcrypt.compare(manager_password, m.senha)) { pwdValid = true; break; }
+          }
+        }
+      }
+      if (!pwdValid) {
+        return res.status(403).json({ error: 'Cancelamento requer senha de autorização do proprietário ou gerente.', requires_manager_password: true });
+      }
     }
 
     const os = db.prepare('SELECT id FROM ordens_servico WHERE id = ? AND usuario_id = ?').get(req.params.id, uid);
@@ -477,7 +509,7 @@ router.post('/:id/faturar', authenticateToken, checkTrialStatus, (req, res) => {
 });
 
 // ── Deletar OS inteira ─────────────────────────────────────────────────
-router.delete('/:id', authenticateToken, checkRole(['gerente']), (req, res) => {
+router.delete('/:id', authenticateToken, checkRole(['gerente']), requireManagerPassword, (req, res) => {
   try {
     const db  = req.tenantDb;
     const uid = req.user.ownerId;

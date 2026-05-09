@@ -353,6 +353,7 @@ const ClientsList = () => {
                   </label>
                   <input
                     type="text"
+                    name="name"
                     required
                     value={formData.nome}
                     onChange={(e) => setFormData({ ...formData, nome: e.target.value })}

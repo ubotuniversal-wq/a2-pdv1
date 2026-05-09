@@ -42,7 +42,7 @@ const Login = () => {
     const result = await login(email, senha, isEmployeeLogin);
     
     if (result.success) {
-      navigate('/app/dashboard');
+      window.location.href = '/app/dashboard';
     }
     
     setLoading(false);

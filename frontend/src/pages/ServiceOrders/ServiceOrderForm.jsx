@@ -548,7 +548,7 @@ const ServiceOrderForm = () => {
                 <p className="text-sm text-gray-400 italic border-b border-gray-200 dark:border-gray-600 pb-2">Servico sem cliente identificado</p>
               ) : (
                 <div className="relative">
-                  <input type="text" placeholder="Pesquisar por nome ou telefone..."
+                  <input type="text" id="clientSearch" placeholder="Pesquisar por nome ou telefone..."
                     value={clientSearch}
                     onChange={e=>{ setClientSearch(e.target.value); setShowClientDropdown(true); if(!e.target.value) set('cliente_id',''); }}
                     onFocus={()=>setShowClientDropdown(true)}
@@ -614,6 +614,7 @@ const ServiceOrderForm = () => {
               <div className="relative">
                 <input
                   type="text"
+                  name="device"
                   placeholder="Digite ou selecione o modelo..."
                   value={formData.modelo}
                   onChange={e => { set('modelo', e.target.value); setShowModeloSug(true); }}

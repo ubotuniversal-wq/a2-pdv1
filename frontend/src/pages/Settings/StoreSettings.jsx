@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
-import { Save, Upload, Store, Palette, FileText, Building2, Clock, Share2 } from 'lucide-react';
+import { Save, Upload, Store, Palette, FileText, Building2, Clock, Share2, MessageCircle } from 'lucide-react';
 import api from '../../services/api';
 import { useStore } from '../../context/StoreContext';
 
@@ -18,7 +18,12 @@ const StoreSettings = () => {
     cnpj: '',
     inscricao_estadual: '',
     horario_funcionamento: '',
-    redes_sociais: {}
+    redes_sociais: {},
+    msg_whatsapp: {
+      aguardando: 'Olá {nome_cliente}, o orçamento da sua OS {numero_os} ({aparelho}) está aguardando aprovação. Valor: {valor_total}.',
+      aprovado: 'Olá {nome_cliente}, o orçamento da sua OS {numero_os} foi aprovado! Já estamos providenciando o reparo.',
+      concluido: 'Olá {nome_cliente}, temos boas notícias! Seu aparelho {aparelho} (OS {numero_os}) está pronto para retirada.'
+    }
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -39,6 +44,15 @@ const StoreSettings = () => {
         } catch {
           data.redes_sociais = {};
         }
+      }
+      if (data.msg_whatsapp && typeof data.msg_whatsapp === 'string') {
+        try {
+          data.msg_whatsapp = JSON.parse(data.msg_whatsapp);
+        } catch {
+          data.msg_whatsapp = settings.msg_whatsapp; // keep defaults
+        }
+      } else if (!data.msg_whatsapp) {
+        data.msg_whatsapp = settings.msg_whatsapp;
       }
       setSettings(data);
     } catch (error) {
@@ -63,6 +77,16 @@ const StoreSettings = () => {
       redes_sociais: {
         ...prev.redes_sociais,
         [platform]: value
+      }
+    }));
+  };
+
+  const handleWhatsappChange = (statusKey, value) => {
+    setSettings(prev => ({
+      ...prev,
+      msg_whatsapp: {
+        ...prev.msg_whatsapp,
+        [statusKey]: value
       }
     }));
   };
@@ -426,6 +450,56 @@ const StoreSettings = () => {
                 onChange={(e) => handleSocialChange('website', e.target.value)}
                 className="input-field"
                 placeholder="https://www.minhaloja.com.br"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+              <MessageCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Mensagens Automáticas (WhatsApp)</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Variáveis disponíveis: {'{nome_cliente}, {numero_os}, {aparelho}, {valor_total}'}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Status: Aguardando Aprovação
+              </label>
+              <textarea
+                value={settings.msg_whatsapp?.aguardando || ''}
+                onChange={(e) => handleWhatsappChange('aguardando', e.target.value)}
+                className="input-field h-24 resize-none"
+                placeholder="Olá {nome_cliente}, o orçamento..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Status: Aprovado (Em Andamento)
+              </label>
+              <textarea
+                value={settings.msg_whatsapp?.aprovado || ''}
+                onChange={(e) => handleWhatsappChange('aprovado', e.target.value)}
+                className="input-field h-24 resize-none"
+                placeholder="Olá {nome_cliente}, seu orçamento foi aprovado..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Status: Concluído (Pronto para Retirada)
+              </label>
+              <textarea
+                value={settings.msg_whatsapp?.concluido || ''}
+                onChange={(e) => handleWhatsappChange('concluido', e.target.value)}
+                className="input-field h-24 resize-none"
+                placeholder="Olá {nome_cliente}, seu aparelho está pronto..."
               />
             </div>
           </div>

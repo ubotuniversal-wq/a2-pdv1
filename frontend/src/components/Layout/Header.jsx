@@ -61,6 +61,8 @@ const Header = ({ toggleSidebar }) => {
           )}
 
           <button
+            id="themeToggle"
+            aria-label="Alternar Tema"
             onClick={toggleTheme}
             className="p-2.5 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
             title={isDark ? 'Modo Claro' : 'Modo Escuro'}

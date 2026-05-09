@@ -47,6 +47,7 @@ export function openTenantDb(tenantId, dbPath) {
     `ALTER TABLE clientes     ADD COLUMN complemento TEXT`,
     `ALTER TABLE clientes     ADD COLUMN bairro TEXT`,
     `ALTER TABLE fornecedores ADD COLUMN bairro TEXT`,
+    `ALTER TABLE configuracoes_loja ADD COLUMN msg_whatsapp TEXT`,
   ];
   for (const sql of migrations) {
     try { db.exec(sql); } catch (_) { /* coluna já existe - ok */ }

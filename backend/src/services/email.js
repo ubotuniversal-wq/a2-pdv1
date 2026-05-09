@@ -161,3 +161,36 @@ export async function sendBlockedEmail(email, nomeLoja) {
     `
   });
 }
+
+export async function sendPrizeEmail(email, code, prizeName) {
+  return sendMail({
+    to: email,
+    subject: `🎉 Você ganhou na Roleta A2 PDV: ${code}`,
+    html: `
+      <div style="font-family:sans-serif;max-width:600px;margin:0 auto;background:#f9f9f9;padding:20px;border-radius:10px">
+        <div style="background:#fbbf24;padding:20px;border-radius:8px;text-align:center">
+          <h1 style="color:#1f2937;margin:0">🎰 Parabéns!</h1>
+        </div>
+        <div style="padding:24px;background:white;border-radius:8px;margin-top:16px">
+          <h2 style="color:#333">Temos um prêmio para você!</h2>
+          <p style="color:#666">Você rodou a roleta no nosso site e ganhou:</p>
+          <div style="background:#fffbeb;border:1px solid #fde68a;padding:16px;border-radius:8px;text-align:center;margin:16px 0">
+            <h3 style="color:#b45309;margin:0 0 8px 0">${prizeName}</h3>
+            <span style="font-family:monospace;background:#fef3c7;padding:8px 16px;border-radius:4px;font-size:20px;color:#92400e;font-weight:bold">${code}</span>
+          </div>
+          <p style="color:#666">Para resgatar, basta informar este código ao criar sua conta ou enviá-lo para nossa equipe no WhatsApp.</p>
+          <div style="text-align:center;margin-top:24px;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/register"
+               style="display:inline-block;background:#1a73e8;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;margin-right:10px">
+              Criar Conta Grátis
+            </a>
+            <a href="https://wa.me/5584987049879?text=Ol%C3%A1%2C%20ganhei%20o%20pr%C3%AAmio%20${code}%20na%20roleta%20do%20site!"
+               style="display:inline-block;background:#10b981;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold">
+              Chamar no WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    `
+  });
+}

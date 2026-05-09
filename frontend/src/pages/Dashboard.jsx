@@ -13,7 +13,7 @@ import FinancialChart from '../components/Charts/FinancialChart';
 
 // Skeleton de card reutilizável
 const CardSkeleton = () => (
-  <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 flex items-center gap-3 border border-gray-100 dark:border-gray-700 animate-pulse">
+  <div className="card bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 flex items-center gap-3 border border-gray-100 dark:border-gray-700 animate-pulse">
     <div className="w-9 h-9 rounded-lg bg-gray-200 dark:bg-gray-700 flex-shrink-0" />
     <div className="flex-1 space-y-2">
       <div className="h-5 w-16 bg-gray-200 dark:bg-gray-700 rounded" />
@@ -309,7 +309,7 @@ const Dashboard = () => {
             : systemStats.map((stat) => (
               <div
                 key={stat.label}
-                className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 flex items-center gap-3 border border-gray-100 dark:border-gray-700"
+                className="card bg-white dark:bg-gray-800 rounded-xl shadow-sm p-4 flex items-center gap-3 border border-gray-100 dark:border-gray-700"
               >
                 <div className={`${stat.color} rounded-lg p-2 flex-shrink-0`}>
                   <stat.icon className="w-5 h-5 text-white" />

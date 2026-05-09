@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import Confetti from 'react-confetti';
+import { useWindowSize } from 'react-use';
 import {
   ShoppingBag,
   TrendingUp,
@@ -23,14 +25,122 @@ import {
   FileText,
   Settings,
   Play,
-  MessageCircle,
+  Store,
 } from "lucide-react";
+
+// SVG Oficial do WhatsApp
+const WhatsAppIcon = ({ className = "w-6 h-6" }) => (
+  <svg className={className} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="16" cy="16" r="16" fill="#25D366"/>
+    <path d="M23.5 8.5C21.5 6.5 18.9 5.4 16.1 5.4C10.3 5.4 5.6 10.1 5.6 15.9C5.6 17.8 6.1 19.6 7 21.2L5.5 26.6L11.1 25.1C12.6 25.9 14.3 26.4 16.1 26.4C21.9 26.4 26.6 21.7 26.6 15.9C26.6 13.1 25.5 10.5 23.5 8.5ZM16.1 24.5C14.5 24.5 12.9 24.1 11.5 23.3L11.1 23.1L7.8 24L8.7 20.8L8.5 20.4C7.6 18.9 7.1 17.2 7.1 15.5C7.1 11.1 10.7 7.5 16.1 7.5C18.7 7.5 21.1 8.5 22.9 10.3C24.7 12.1 25.7 14.4 25.7 16.9C25.5 21.6 21.9 24.5 16.1 24.5ZM21.8 18.2C21.5 18.1 20.1 17.4 19.8 17.3C19.5 17.2 19.3 17.1 19.1 17.4C18.9 17.7 18.4 18.3 18.2 18.5C18 18.7 17.8 18.7 17.5 18.6C17.2 18.5 16.3 18.2 15.1 17.1C14.2 16.3 13.6 15.3 13.4 15C13.2 14.7 13.4 14.5 13.5 14.3C13.7 14.1 13.9 13.9 14 13.7C14.1 13.5 14.2 13.4 14.3 13.2C14.4 13 14.3 12.8 14.2 12.7C14.1 12.6 13.6 11.2 13.3 10.6C13 10 12.8 10.1 12.6 10.1H12C11.8 10.1 11.5 10.2 11.2 10.5C10.9 10.8 10.2 11.5 10.2 12.9C10.2 14.3 11.2 15.7 11.4 15.9C11.6 16.1 13.6 19.1 16.5 20.3C17.2 20.6 17.8 20.8 18.3 20.9C19 21.1 19.7 21.1 20.2 21C20.8 20.9 21.9 20.3 22.2 19.6C22.4 18.9 22.4 18.4 22.3 18.3C22.2 18.3 22 18.3 21.8 18.2Z" fill="white"/>
+  </svg>
+);
 
 const LandingPage = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState(null);
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
+
+  // ── Roleta de Prêmios ──
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const [wheelDeg, setWheelDeg] = useState(0);
+  const [prize, setPrize] = useState(null);
+  const [hasSpun, setHasSpun] = useState(() => !!localStorage.getItem('a2pdv_spun'));
+  const [showPrize, setShowPrize] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  
+  const { width, height } = useWindowSize();
+
+  const wheelPrizes = [
+    { label: 'Anual +\n2 Meses Grátis', short: '🎁 Plano Anual + 2 Meses GRÁTIS', color: '#6366f1', code: 'ANUAL2M' },
+    { label: '10% OFF\nno Plano',        short: '💰 10% de Desconto na Assinatura', color: '#22c55e', code: '10OFF'  },
+    { label: 'Trimestral +\n1 Mês Grátis', short: '🏆 Plano Trimestral + 1 Mês GRÁTIS', color: '#f59e0b', code: 'TRIM1M' },
+    { label: '10% OFF\nno Plano',        short: '💰 10% de Desconto na Assinatura', color: '#3b82f6', code: '10OFF'  },
+    { label: 'Anual +\n2 Meses Grátis', short: '🎁 Plano Anual + 2 Meses GRÁTIS', color: '#ec4899', code: 'ANUAL2M' },
+    { label: '21 Dias\nGRÁTIS',          short: '🎉 Teste Estendido: 21 Dias GRÁTIS', color: '#8b5cf6', code: '21DIAS' },
+    { label: 'Trimestral +\n1 Mês Grátis', short: '🏆 Plano Trimestral + 1 Mês GRÁTIS', color: '#ef4444', code: 'TRIM1M' },
+    { label: '10% OFF\nno Plano',        short: '💰 10% de Desconto na Assinatura', color: '#14b8a6', code: '10OFF'  },
+  ];
+
+  const spinWheel = () => {
+    if (spinning || hasSpun) return;
+    setSpinning(true);
+    const segCount = wheelPrizes.length;
+    const segDeg   = 360 / segCount;
+    const winner   = Math.floor(Math.random() * segCount);
+    const extra    = 5 * 360;
+    const landing  = extra + (360 - winner * segDeg - segDeg / 2);
+    setWheelDeg(prev => prev + landing);
+    
+    const wonPrize = wheelPrizes[winner];
+    
+    setTimeout(() => {
+      setPrize(wonPrize);
+      setSpinning(false);
+      setHasSpun(true);
+      setShowPrize(true);
+      localStorage.setItem('a2pdv_spun', '1');
+      
+      // Enviar email com o prêmio
+      fetch('http://localhost:3001/api/auth/roleta-premio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: userEmail,
+          code: wonPrize.code,
+          prizeName: wonPrize.short
+        })
+      }).catch(err => console.error('Erro ao enviar prêmio:', err));
+
+    }, 4500);
+  };
+
+  // Gera os segmentos SVG da roleta
+  const buildWheelSegments = () => {
+    const n = wheelPrizes.length;
+    const r = 150;
+    const cx = 160; const cy = 160;
+    const segAngle = (2 * Math.PI) / n;
+    return wheelPrizes.map((p, i) => {
+      const startAngle = i * segAngle - Math.PI / 2;
+      const endAngle   = startAngle + segAngle;
+      const x1 = cx + r * Math.cos(startAngle);
+      const y1 = cy + r * Math.sin(startAngle);
+      const x2 = cx + r * Math.cos(endAngle);
+      const y2 = cy + r * Math.sin(endAngle);
+      const midAngle = startAngle + segAngle / 2;
+      const tx = cx + (r * 0.65) * Math.cos(midAngle);
+      const ty = cy + (r * 0.65) * Math.sin(midAngle);
+      const textRotation = (midAngle * 180) / Math.PI + 90;
+      const lines = p.label.split('\n');
+      return (
+        <g key={i}>
+          <path
+            d={`M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`}
+            fill={p.color}
+            stroke="#fff"
+            strokeWidth="2"
+          />
+          <text
+            x={tx} y={ty}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            transform={`rotate(${textRotation}, ${tx}, ${ty})`}
+            fill="#fff"
+            fontSize="10"
+            fontWeight="bold"
+            fontFamily="Inter, sans-serif"
+          >
+            {lines.map((line, li) => (
+              <tspan key={li} x={tx} dy={li === 0 ? '-0.5em' : '1.2em'}>{line}</tspan>
+            ))}
+          </text>
+        </g>
+      );
+    });
+  };
 
   const features = [
     {
@@ -383,41 +493,49 @@ const LandingPage = () => {
 
             <div className="relative">
               <div className="absolute inset-0 bg-gradient-to-r from-primary-400 to-blue-500 rounded-2xl blur-3xl opacity-20"></div>
-              <div className="relative rounded-2xl overflow-hidden shadow-2xl">
-                <img
-                  src="/images/cell_phone_repair_te_8ed4c74f.jpg"
-                  alt="Técnico realizando reparo em smartphone"
-                  className="w-full h-auto object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
-                <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <div className="bg-white/95 backdrop-blur-sm rounded-xl p-4 shadow-lg">
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-sm font-medium text-gray-500">
-                        Vendas do Mês
-                      </span>
-                      <TrendingUp className="w-5 h-5 text-green-500" />
-                    </div>
-                    <div className="flex items-end gap-4">
-                      <div>
-                        <p className="text-3xl font-bold text-gray-900">
-                          R$ 45.890
-                        </p>
-                        <p className="text-sm text-green-600 font-medium">
-                          +23% este mês
-                        </p>
+              <div className="relative bg-gray-900 rounded-2xl overflow-visible shadow-2xl border border-gray-800 p-2 lg:ml-8">
+                <div className="flex items-center gap-2 px-3 pb-2 pt-2 border-b border-gray-800">
+                  <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                  <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                </div>
+                <div className="bg-gray-800 rounded-xl p-4 mt-2 h-72">
+                   <div className="flex justify-between items-center mb-6">
+                      <div className="h-4 w-32 bg-gray-700 rounded"></div>
+                      <div className="flex gap-2">
+                        <div className="h-6 w-6 bg-primary-600 rounded-full"></div>
+                        <div className="h-6 w-20 bg-green-500 rounded-full"></div>
                       </div>
-                      <div className="flex-1 flex items-end gap-1 h-16">
-                        {[40, 65, 45, 80, 55, 90, 70].map((height, i) => (
-                          <div
-                            key={i}
-                            className="flex-1 bg-gradient-to-t from-primary-500 to-primary-400 rounded-t"
-                            style={{ height: `${height}%` }}
-                          ></div>
-                        ))}
+                   </div>
+                   <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div className="bg-gray-700 rounded-xl p-4 h-24 flex flex-col justify-between">
+                        <div className="h-3 w-24 bg-gray-500 rounded mb-2"></div>
+                        <div className="h-6 w-32 bg-white rounded"></div>
                       </div>
+                      <div className="bg-gray-700 rounded-xl p-4 h-24 flex flex-col justify-between">
+                        <div className="h-3 w-24 bg-gray-500 rounded mb-2"></div>
+                        <div className="h-6 w-16 bg-white rounded"></div>
+                      </div>
+                   </div>
+                   <div className="h-16 bg-gray-700 rounded-xl w-full"></div>
+                </div>
+                <div className="absolute -left-6 bottom-12 bg-white/95 backdrop-blur-sm p-4 rounded-xl shadow-2xl border border-gray-100 flex items-center gap-4 animate-[bounce_3s_ease-in-out_infinite] z-20">
+                    <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center">
+                      <DollarSign className="w-6 h-6 text-primary-600" />
                     </div>
-                  </div>
+                    <div>
+                      <p className="text-xs text-gray-500 font-medium">Venda Aprovada</p>
+                      <p className="text-lg font-bold text-gray-900">R$ 1.250,00</p>
+                    </div>
+                </div>
+                <div className="absolute -right-8 top-20 bg-white/95 backdrop-blur-sm p-4 rounded-xl shadow-2xl border border-gray-100 flex items-center gap-3 animate-[bounce_4s_ease-in-out_infinite] z-20 shadow-green-500/20">
+                     <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                      <WhatsAppIcon className="w-5 h-5" />
+                     </div>
+                     <div>
+                       <p className="text-xs text-gray-500 font-medium">WhatsApp Automático</p>
+                       <p className="text-sm font-bold text-gray-900">O.S pronta! ✅</p>
+                     </div>
                 </div>
               </div>
             </div>
@@ -482,6 +600,94 @@ const LandingPage = () => {
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-24 bg-gray-900 text-white overflow-hidden relative">
+        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-primary-600 blur-[120px] opacity-30"></div>
+        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-green-500 blur-[120px] opacity-20"></div>
+        
+        <div className="max-w-7xl mx-auto px-4 relative z-10">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <div>
+              <span className="text-primary-400 font-semibold uppercase tracking-wide text-sm mb-2 block">
+                Exclusividade A2 PDV
+              </span>
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-6">
+                O único com <span className="text-green-400">WhatsApp Automático</span>
+              </h2>
+              <p className="text-gray-400 text-lg mb-8 leading-relaxed">
+                Pare de perder tempo avisando os clientes um por um. Nosso sistema dispara mensagens no WhatsApp automaticamente sempre que o status do reparo da assistência técnica muda.
+              </p>
+              
+              <div className="space-y-6">
+                <div className="flex gap-4">
+                  <div className="w-14 h-14 bg-green-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <WhatsAppIcon className="w-8 h-8" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-xl">Atualizações em tempo real</h4>
+                    <p className="text-gray-400 mt-1 leading-relaxed">Seu cliente recebe "O orçamento foi aprovado" ou "Seu aparelho está pronto para retirada" direto no celular dele, passando extrema credibilidade.</p>
+                  </div>
+                </div>
+                <div className="flex gap-4 mt-6">
+                  <div className="w-14 h-14 bg-primary-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <Store className="w-7 h-7 text-primary-400" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-xl">Sua Vitrine Online Grátis</h4>
+                    <p className="text-gray-400 mt-1 leading-relaxed">Os produtos do seu estoque vão direto para um link exclusivo com a sua marca. Seu cliente compra de casa, sem você pagar taxas extras de plataforma.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
+               <div className="bg-gray-800 border border-gray-700 rounded-3xl p-6 shadow-[0_0_50px_rgba(34,197,94,0.15)] relative z-20">
+                 <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-700">
+                   <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
+                     <WhatsAppIcon className="w-6 h-6" />
+                   </div>
+                   <div>
+                     <p className="font-bold text-white text-lg">WhatsApp</p>
+                     <p className="text-xs text-green-400">Online</p>
+                   </div>
+                 </div>
+                 <div className="space-y-4">
+                   <div className="flex gap-3">
+                     <div className="w-8 h-8 rounded-full bg-gray-600 flex-shrink-0 flex items-center justify-center text-xs font-bold text-white">A2</div>
+                     <div className="bg-gray-700 p-3 rounded-2xl rounded-tl-none max-w-[85%] text-gray-200">
+                       <p className="text-sm">Olá João, a O.S 1024 (iPhone 13) está <b>Aguardando Aprovação</b>. O valor ficou R$ 350,00.</p>
+                       <p className="text-[10px] text-gray-400 mt-1 text-right">10:42</p>
+                     </div>
+                   </div>
+                   <div className="flex gap-3 flex-row-reverse">
+                     <div className="bg-green-600 p-3 rounded-2xl rounded-tr-none max-w-[85%] text-white">
+                       <p className="text-sm">Pode aprovar! Fico no aguardo.</p>
+                       <p className="text-[10px] text-green-200 mt-1 text-right">10:45</p>
+                     </div>
+                   </div>
+                   <div className="flex gap-3">
+                     <div className="w-8 h-8 rounded-full bg-gray-600 flex-shrink-0 flex items-center justify-center text-xs font-bold text-white">A2</div>
+                     <div className="bg-gray-700 p-3 rounded-2xl rounded-tl-none max-w-[85%] text-gray-200">
+                       <p className="text-sm">Temos boas notícias! Seu aparelho está <b>Pronto para Retirada</b>. A2 PDV agradece!</p>
+                       <p className="text-[10px] text-gray-400 mt-1 text-right">14:30</p>
+                     </div>
+                   </div>
+                 </div>
+               </div>
+               
+               <div className="absolute -bottom-6 -right-6 bg-white rounded-xl p-4 shadow-xl z-30 animate-pulse border border-gray-100 hidden sm:flex items-center gap-3">
+                 <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                   <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
+                 </div>
+                 <div>
+                   <p className="text-sm font-bold text-gray-900">Cliente Satisfeito</p>
+                   <p className="text-xs text-gray-500">Avaliação 5 estrelas</p>
+                 </div>
+               </div>
+            </div>
           </div>
         </div>
       </section>
@@ -599,6 +805,83 @@ const LandingPage = () => {
         </div>
       </section>
 
+      {/* ── Seção de Vídeos ── */}
+      <section id="videos" className="py-24 bg-gradient-to-br from-gray-50 to-white">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="text-center mb-16">
+            <span className="text-primary-600 font-semibold uppercase tracking-wide text-sm">Veja na Prática</span>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 mb-4 mt-2">
+              O sistema em ação
+            </h2>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+              Assista e veja como é simples gerenciar tudo em minutos
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-10 items-start">
+            {/* Vídeo Curto - Teaser */}
+            <div className="group">
+              <div className="relative rounded-2xl overflow-hidden bg-gray-900 shadow-2xl aspect-video flex items-center justify-center cursor-pointer hover:shadow-primary-500/30 transition-all duration-300">
+                {/* Troque o src abaixo pelo ID do seu vídeo curto no YouTube */}
+                <iframe
+                  className="w-full h-full absolute inset-0"
+                  src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+                  title="A2 PDV - Teaser 30 segundos"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+              <div className="mt-5 flex items-start gap-3">
+                <div className="w-10 h-10 bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
+                  <Play className="w-5 h-5 text-primary-600" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-primary-600 uppercase tracking-wide">Vídeo Rápido — 30 segundos</span>
+                  <h3 className="text-xl font-bold text-gray-900 mt-1">O A2 PDV em 30 segundos</h3>
+                  <p className="text-gray-500 mt-1 text-sm">Uma visão rápida de como o sistema transforma sua rotina de assistência técnica.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Vídeo Longo - Tour Completo */}
+            <div className="group">
+              <div className="relative rounded-2xl overflow-hidden bg-gray-900 shadow-2xl aspect-video flex items-center justify-center cursor-pointer hover:shadow-primary-500/30 transition-all duration-300">
+                {/* Troque o src abaixo pelo ID do seu vídeo completo no YouTube */}
+                <iframe
+                  className="w-full h-full absolute inset-0"
+                  src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+                  title="A2 PDV - Tour Completo do Sistema"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+              <div className="mt-5 flex items-start gap-3">
+                <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0 mt-1">
+                  <Play className="w-5 h-5 text-green-600" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-green-600 uppercase tracking-wide">Tour Completo — 5 minutos</span>
+                  <h3 className="text-xl font-bold text-gray-900 mt-1">Conheça todos os recursos</h3>
+                  <p className="text-gray-500 mt-1 text-sm">Do cadastro de clientes às notificações automáticas de WhatsApp — tudo detalhado para você.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 text-center">
+            <button
+              onClick={() => navigate("/register")}
+              className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold px-8 py-4 rounded-xl transition-all shadow-lg shadow-primary-600/30 hover:shadow-xl text-lg"
+            >
+              Quero experimentar grátis
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section
         id="pricing"
         className="py-24 bg-gradient-to-br from-primary-600 to-blue-700"
@@ -623,40 +906,49 @@ const LandingPage = () => {
                   MAIS POPULAR
                 </span>
                 <div className="mt-6">
+                  <span className="text-lg text-gray-400 line-through mr-2 font-medium">R$ 99</span>
                   <span className="text-5xl font-bold text-gray-900">
                     R$ 49
                   </span>
-                  <span className="text-gray-600">/mês</span>
+                  <span className="text-gray-600 font-medium">/mês</span>
                 </div>
-                <p className="text-gray-600 mt-2">14 dias grátis para testar</p>
+                <p className="text-green-600 font-semibold mt-2">14 dias grátis para testar (Sem compromisso)</p>
               </div>
 
               <ul className="space-y-4 mb-8">
                 {[
                   "Gestão completa de vendas",
-                  "Controle de estoque ilimitado",
-                  "Cadastro de clientes",
-                  "Dashboard e relatórios",
-                  "Geração de recibos PDF",
-                  "Controle financeiro",
-                  "Suporte via WhatsApp",
+                  "Ordens de Serviço Automáticas",
+                  "Notificações de WhatsApp",
+                  "Vitrine Online Integrada",
+                  "Controle de estoque e financeiro",
+                  "Integração Mercado Pago (Pix)",
+                  "Suporte Dedicado via WhatsApp",
                   "Atualizações gratuitas",
                 ].map((item, i) => (
                   <li key={i} className="flex items-center gap-3">
                     <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
                       <Check className="w-4 h-4 text-green-600" />
                     </div>
-                    <span className="text-gray-700">{item}</span>
+                    <span className="text-gray-700 font-medium">{item}</span>
                   </li>
                 ))}
               </ul>
 
               <button
                 onClick={() => navigate("/register")}
-                className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-4 rounded-xl transition-all shadow-lg shadow-primary-600/30 hover:shadow-xl"
+                className="w-full bg-primary-600 hover:bg-primary-700 text-white text-lg font-bold py-4 rounded-xl transition-all shadow-xl shadow-primary-600/30 hover:shadow-2xl hover:scale-[1.02]"
               >
-                Começar Teste Grátis
+                Criar Minha Conta Grátis
               </button>
+
+              <div className="mt-6 p-4 bg-yellow-50 rounded-xl border border-yellow-200 text-left flex items-start gap-3">
+                <Shield className="w-6 h-6 text-yellow-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-bold text-yellow-800 text-sm">Garantia Incondicional</h4>
+                  <p className="text-xs text-yellow-700 mt-1 leading-relaxed">Teste o A2 PDV. Se você não achar que ele economizou seu tempo e modernizou sua loja, você cancela com 1 clique.</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -726,12 +1018,171 @@ const LandingPage = () => {
               rel="noopener noreferrer"
               className="bg-green-500 hover:bg-green-600 text-white font-semibold px-8 py-4 rounded-xl transition-all flex items-center justify-center gap-2"
             >
-              <MessageCircle className="w-5 h-5" />
+              <WhatsAppIcon className="w-5 h-5" />
               Falar no WhatsApp
             </a>
           </div>
         </div>
       </section>
+
+      {/* ── Botão Flutuante Roleta ── */}
+      {!hasSpun && (
+        <button
+          onClick={() => setWheelOpen(true)}
+          className="fixed bottom-24 right-5 z-50 flex flex-col items-center gap-1 group"
+        >
+          <div className="relative">
+            <div className="absolute inset-0 bg-yellow-400 rounded-full animate-ping opacity-60" />
+            <div className="relative w-14 h-14 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-full flex items-center justify-center shadow-xl shadow-orange-400/40 group-hover:scale-110 transition-transform">
+              <span className="text-2xl">🎰</span>
+            </div>
+          </div>
+          <span className="bg-gray-900 text-yellow-300 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shadow-lg">Gire e Ganhe!</span>
+        </button>
+      )}
+
+      {/* ── Botão Flutuante WhatsApp ── */}
+      <a
+        href="https://wa.me/5584987049879?text=Ol%C3%A1%2C%20estou%20no%20site%20e%20quero%20saber%20mais%20sobre%20o%20A2%20PDV"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-6 right-6 w-14 h-14 bg-green-500 rounded-full flex items-center justify-center text-white shadow-[0_0_20px_rgba(34,197,94,0.4)] hover:bg-green-600 hover:scale-110 transition-all z-50 animate-bounce"
+      >
+        <WhatsAppIcon className="w-8 h-8" />
+      </a>
+
+      {/* ══════════════════════════════════════
+           MODAL DA ROLETA DE PRÊMIOS
+      ══════════════════════════════════════ */}
+      {wheelOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
+        >
+          <div className="relative bg-gray-900 rounded-3xl p-6 md:p-10 w-full max-w-lg shadow-2xl border border-gray-700 text-center overflow-hidden">
+            {/* Fundo decorativo */}
+            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500" />
+            <div className="absolute -top-20 -right-20 w-56 h-56 bg-yellow-400 rounded-full blur-[80px] opacity-10 pointer-events-none" />
+
+            {/* Fechar */}
+            {!spinning && (
+              <button
+                onClick={() => { setWheelOpen(false); if (showPrize) setShowPrize(false); }}
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 text-gray-300 flex items-center justify-center transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+
+            {!showPrize ? (
+              <>
+                <div className="mb-2">
+                  <span className="text-4xl">🎰</span>
+                  <h2 className="text-2xl font-bold text-white mt-2">Gire e Ganhe!</h2>
+                  <p className="text-gray-400 text-sm mt-1">Uma chance exclusiva de ganhar um prêmio especial do A2 PDV</p>
+                </div>
+
+                {/* Roleta SVG */}
+                <div className="relative flex justify-center items-center my-4">
+                  {/* Ponteiro */}
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 z-10">
+                    <div style={{
+                      width: 0, height: 0,
+                      borderLeft: '12px solid transparent',
+                      borderRight: '12px solid transparent',
+                      borderTop: '28px solid #fbbf24',
+                      filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))'
+                    }} />
+                  </div>
+
+                  <svg
+                    width="320" height="320"
+                    viewBox="0 0 320 320"
+                    style={{
+                      transform: `rotate(${wheelDeg}deg)`,
+                      transition: spinning ? 'transform 4.5s cubic-bezier(0.17,0.67,0.12,1)' : 'none',
+                      borderRadius: '50%',
+                      boxShadow: '0 0 40px rgba(251,191,36,0.3), 0 0 0 4px #fbbf24'
+                    }}
+                  >
+                    {buildWheelSegments()}
+                    {/* Centro */}
+                    <circle cx="160" cy="160" r="28" fill="#1f2937" stroke="#fbbf24" strokeWidth="4" />
+                    <text x="160" y="160" textAnchor="middle" dominantBaseline="middle" fill="#fbbf24" fontSize="18" fontWeight="bold">A2</text>
+                  </svg>
+                </div>
+
+                {/* Campo de email + botão girar */}
+                {!hasSpun && (
+                  <div className="space-y-3 mt-2">
+                    <input
+                      type="email"
+                      placeholder="Seu melhor e-mail para receber o prêmio"
+                      value={userEmail}
+                      onChange={e => setUserEmail(e.target.value)}
+                      className="w-full bg-gray-800 border border-gray-600 text-white placeholder-gray-500 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yellow-400 transition"
+                    />
+                    <button
+                      onClick={spinWheel}
+                      disabled={spinning || !userEmail.includes('@')}
+                      className="w-full bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-300 hover:to-orange-400 disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 font-bold text-lg py-3.5 rounded-xl transition-all shadow-lg shadow-orange-500/30 hover:shadow-xl hover:scale-[1.02]"
+                    >
+                      {spinning ? '🎰 Girando...' : '🎰 Girar a Roleta!'}
+                    </button>
+                  </div>
+                )}
+
+                <p className="text-gray-600 text-xs mt-3">Uma tentativa por visitante • Prêmio enviado por email</p>
+              </>
+            ) : (
+              /* ── Tela do Prêmio Ganho ── */
+              <div className="py-4">
+                <Confetti
+                  width={width}
+                  height={height}
+                  recycle={false}
+                  numberOfPieces={500}
+                  gravity={0.15}
+                  style={{ position: 'fixed', top: 0, left: 0, zIndex: 1000, pointerEvents: 'none' }}
+                />
+                <div className="text-6xl mb-4 animate-bounce">🎉</div>
+                <h2 className="text-3xl font-bold text-white mb-2">Parabéns!</h2>
+                <p className="text-gray-400 mb-6">Você ganhou:</p>
+
+                <div className="bg-gradient-to-br from-yellow-400/20 to-orange-500/20 border border-yellow-400/40 rounded-2xl p-6 mb-6">
+                  <p className="text-xl font-bold text-yellow-300">{prize?.short}</p>
+                  <div className="mt-4 flex items-center justify-center gap-3">
+                    <span className="text-gray-400 text-sm">Seu código:</span>
+                    <div className="bg-gray-800 border border-yellow-400 rounded-lg px-4 py-2 flex items-center gap-2">
+                      <code className="text-yellow-300 font-mono font-bold text-lg tracking-widest">{prize?.code}</code>
+                    </div>
+                  </div>
+                  <p className="text-gray-500 text-xs mt-3">Informe este código ao se cadastrar ou ao nossa equipe no WhatsApp</p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={() => { navigate('/register'); setWheelOpen(false); }}
+                    className="flex-1 bg-primary-600 hover:bg-primary-700 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg text-sm"
+                  >
+                    Criar Conta e Usar Prêmio
+                  </button>
+                  <a
+                    href={`https://wa.me/5584987049879?text=Ol%C3%A1%2C%20ganhei%20o%20pr%C3%AAmio%20${prize?.code}%20na%20roleta%20do%20site!`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setWheelOpen(false)}
+                    className="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 text-sm"
+                  >
+                    <WhatsAppIcon className="w-4 h-4" />
+                    Resgatar no WhatsApp
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <footer className="bg-gray-900 border-t border-gray-800 py-12">
         <div className="max-w-7xl mx-auto px-4">

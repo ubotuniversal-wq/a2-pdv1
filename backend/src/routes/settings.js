@@ -28,14 +28,14 @@ router.put('/', authenticateToken, (req, res) => {
     const db = req.tenantDb;
     const uid = req.user.ownerId;
     const { nome_loja, logo_url, endereco, telefone, email_contato, cor_primaria,
-            cor_secundaria, mensagem_recibo, cnpj, inscricao_estadual, horario_funcionamento, redes_sociais } = req.body;
+            cor_secundaria, mensagem_recibo, cnpj, inscricao_estadual, horario_funcionamento, redes_sociais, msg_whatsapp } = req.body;
 
     db.prepare('INSERT OR IGNORE INTO configuracoes_loja (usuario_id) VALUES (?)').run(uid);
 
     const fields = { nome_loja, logo_url, endereco, telefone, email_contato, cor_primaria,
-                     cor_secundaria, mensagem_recibo, cnpj, inscricao_estadual, horario_funcionamento, redes_sociais };
+                     cor_secundaria, mensagem_recibo, cnpj, inscricao_estadual, horario_funcionamento, redes_sociais, msg_whatsapp };
     const updates = []; const vals = [];
-    Object.entries(fields).forEach(([k, v]) => { if (v !== undefined) { updates.push(`${k} = ?`); vals.push(v); }});
+    Object.entries(fields).forEach(([k, v]) => { if (v !== undefined) { updates.push(`${k} = ?`); vals.push(typeof v === 'object' ? JSON.stringify(v) : v); }});
 
     if (updates.length > 0) {
       updates.push('updated_at = CURRENT_TIMESTAMP'); vals.push(uid);

@@ -7,6 +7,7 @@ import { authenticateToken } from '../middleware/auth.js';
 import { authLimiter, registerLimiter } from '../middleware/rateLimiter.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { registerSchema, loginSchema } from '../validators/authValidators.js';
+import { sendPrizeEmail } from '../services/email.js';
 
 const router = express.Router();
 
@@ -219,6 +220,28 @@ router.get('/trial-status', authenticateToken, (req, res) => {
   } catch (error) {
     console.error('Erro ao verificar status do trial:', error);
     res.status(500).json({ error: 'Erro ao verificar status da conta' });
+  }
+});
+
+// ── POST /roleta-premio — Enviar email com o prêmio ganho ─────────
+router.post('/roleta-premio', async (req, res) => {
+  try {
+    const { email, code, prizeName } = req.body;
+    if (!email || !code || !prizeName) {
+      return res.status(400).json({ error: 'Dados inválidos' });
+    }
+
+    // Salvar o lead num arquivo txt simples ou enviar pro BD (por enquanto apenas email)
+    masterDb.prepare(
+      "INSERT INTO activity_logs (tenant_id, action_type, description, ip_address) VALUES (NULL, 'ROLETA_LEAD', ?, ?)"
+    ).run(`Email: ${email} | Prêmio: ${prizeName} (${code})`, req.ip);
+
+    await sendPrizeEmail(email, code, prizeName);
+    
+    res.json({ message: 'Email enviado com sucesso!' });
+  } catch (error) {
+    console.error('Erro ao enviar email da roleta:', error);
+    res.status(500).json({ error: 'Erro ao enviar email' });
   }
 });
 

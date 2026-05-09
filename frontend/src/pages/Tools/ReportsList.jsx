@@ -213,8 +213,8 @@ const ReportsList = () => {
     return `${fmtDate(dateRange.inicio)} a ${fmtDate(dateRange.fim)}`;
   };
 
-  // Auto-fetch ao mudar período
-  useEffect(() => { if (reportData) generateReport(); }, [currentWeek, currentMonth, periodoMode]);
+  // Auto-fetch ao carregar e ao mudar filtros
+  useEffect(() => { generateReport(); }, [currentWeek, currentMonth, periodoMode, reportType]);
 
   const generateReport = async () => {
     setLoading(true);
@@ -373,8 +373,11 @@ const ReportsList = () => {
         )}
 
         <button onClick={generateReport} disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2">
-          <BarChart3 className="w-5 h-5"/>
-          {loading ? 'Gerando...' : 'Gerar Relatório'}
+          {loading ? (
+            <><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Gerando...</>
+          ) : (
+            <><BarChart3 className="w-5 h-5"/> Gerar Relatório</>
+          )}
         </button>
       </div>
 

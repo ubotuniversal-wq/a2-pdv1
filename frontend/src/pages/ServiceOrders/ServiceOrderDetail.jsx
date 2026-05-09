@@ -134,6 +134,7 @@ const ServiceOrderDetail = () => {
 
 
   const [lojaConfig, setLojaConfig] = useState({});
+  const [whatsappModal, setWhatsappModal] = useState({ isOpen: false, phone: '', message: '' });
 
   useEffect(() => { fetchOrder(); fetchCatalogo(); fetchEstoque(); fetchLojaConfig(); fetchTemplates(); }, [id]);
 
@@ -150,7 +151,11 @@ const ServiceOrderDetail = () => {
   const fetchLojaConfig = async () => {
     try {
       const r = await api.get('/settings');
-      setLojaConfig(r.data || {});
+      let config = r.data || {};
+      if (typeof config.msg_whatsapp === 'string') {
+        try { config.msg_whatsapp = JSON.parse(config.msg_whatsapp); } catch {}
+      }
+      setLojaConfig(config);
     } catch { /* sem config = usa nome padrão */ }
   };
 
@@ -191,14 +196,48 @@ const ServiceOrderDetail = () => {
     } catch {}
   };
 
-  // ── STATUS ──────────────────────────────────────────────
-  const handleStatusChange = async (newStatus) => {
+  const [managerPassword, setManagerPassword] = useState('');
+  const [managerPasswordModal, setManagerPasswordModal] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState(null);
+
+  const handleStatusChange = async (newStatus, password = '') => {
+    // Cancelamento SEMPRE exige senha — abre o modal proativamente
+    if (newStatus === 'cancelado' && !password) {
+      setPendingStatus(newStatus);
+      setManagerPasswordModal(true);
+      setShowStatusMenu(false);
+      return;
+    }
     try {
-      await api.put(`/service-orders/${id}/status`, { status: newStatus });
+      await api.put(`/service-orders/${id}/status`, { status: newStatus, manager_password: password });
       setOrder(prev => ({ ...prev, status: newStatus }));
       setShowStatusMenu(false);
+      setManagerPasswordModal(false);
+      setManagerPassword('');
       toast.success('Status atualizado!');
-    } catch { toast.error('Erro ao atualizar status'); }
+
+      // Notificação Automática de WhatsApp
+      if (lojaConfig.msg_whatsapp && lojaConfig.msg_whatsapp[newStatus] && order.cliente_telefone) {
+        const tel = order.cliente_telefone.replace(/\D/g, '');
+        let msg = lojaConfig.msg_whatsapp[newStatus];
+        msg = msg.replace(/\{nome_cliente\}/g, order.cliente_nome || 'Cliente');
+        msg = msg.replace(/\{numero_os\}/g, order.numero_os);
+        msg = msg.replace(/\{aparelho\}/g, `${order.marca || ''} ${order.modelo || ''}`.trim());
+        
+        // Recalcular total se necessário, ou usar o valor já existente
+        const totalFinalCurrent = Math.max(0, (servicos.reduce((a, s) => a + (parseFloat(s.preco) * parseInt(s.quantidade || 1)), 0) + pecas.reduce((a, p) => a + (parseFloat(p.preco) * parseInt(p.quantidade || 1)), 0)) - (desconto.tipo === 'percent' ? ((servicos.reduce((a, s) => a + (parseFloat(s.preco) * parseInt(s.quantidade || 1)), 0) + pecas.reduce((a, p) => a + (parseFloat(p.preco) * parseInt(p.quantidade || 1)), 0)) * parseFloat(desconto.valor || 0)) / 100 : parseFloat(desconto.valor || 0)));
+        msg = msg.replace(/\{valor_total\}/g, formatMoney(totalFinalCurrent));
+        
+        setWhatsappModal({ isOpen: true, phone: tel, message: msg });
+      }
+    } catch (e) {
+      if (e.response?.data?.requires_manager_password) {
+        setPendingStatus(newStatus);
+        setManagerPasswordModal(true);
+      } else {
+        toast.error(e.response?.data?.error || 'Erro ao atualizar status');
+      }
+    }
   };
 
   // Filtra opção 'cancelado' para quem não tem permissão
@@ -1452,6 +1491,77 @@ const ServiceOrderDetail = () => {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Senha de Autorização ── */}
+      {managerPasswordModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
+            <ShieldCheck className="w-12 h-12 text-red-500 mx-auto"/>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Autorização Necessária</h2>
+            <p className="text-sm text-gray-500">
+              Para continuar, digite a senha de um gerente ou do proprietário.
+            </p>
+            <input
+              type="password"
+              placeholder="Senha de autorização"
+              className="input-field mt-3 text-center w-full"
+              value={managerPassword}
+              onChange={e => setManagerPassword(e.target.value)}
+            />
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => { setManagerPasswordModal(false); setManagerPassword(''); setPendingStatus(null); }}
+                className="flex-1 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold text-sm">
+                Cancelar
+              </button>
+              <button onClick={() => handleStatusChange(pendingStatus, managerPassword)}
+                className="flex-1 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm">
+                Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal WhatsApp (Notificação Automática) ── */}
+      {whatsappModal.isOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                <MessageCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Avisar Cliente no WhatsApp?</h2>
+                <p className="text-xs text-gray-500">A mensagem abaixo foi gerada automaticamente baseada no status.</p>
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1">Mensagem que será enviada:</label>
+              <textarea
+                value={whatsappModal.message}
+                onChange={e => setWhatsappModal(prev => ({ ...prev, message: e.target.value }))}
+                className="input-field h-32 resize-none text-sm leading-relaxed"
+              />
+            </div>
+            
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setWhatsappModal({ isOpen: false, phone: '', message: '' })}
+                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold text-sm transition-colors">
+                Não avisar
+              </button>
+              <button onClick={() => {
+                const encoded = encodeURIComponent(whatsappModal.message);
+                window.open(`https://wa.me/55${whatsappModal.phone}?text=${encoded}`, '_blank');
+                setWhatsappModal({ isOpen: false, phone: '', message: '' });
+              }}
+                className="flex-1 py-2.5 rounded-xl bg-green-500 hover:bg-green-600 text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2">
+                <MessageCircle className="w-4 h-4" /> Enviar Mensagem
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -106,13 +106,22 @@ const SalesList = () => {
     } catch { toast.error('Erro ao gerar recibo'); }
   };
 
+  const [managerPassword, setManagerPassword] = useState('');
+
   const handleDelete = async (id) => {
+    if (!managerPassword) {
+      toast.error('A senha de autorização é obrigatória.');
+      return;
+    }
     try {
-      await api.delete(`/sales/${id}`);
+      await api.delete(`/sales/${id}`, { data: { manager_password: managerPassword } });
       setSales(prev => prev.filter(s => s.id !== id));
       toast.success('Venda excluída!');
-    } catch { toast.error('Erro ao excluir venda'); }
-    finally { setDeleteId(null); }
+      setDeleteId(null);
+      setManagerPassword('');
+    } catch (e) {
+      toast.error(e.response?.data?.error || 'Erro ao excluir venda');
+    }
   };
 
   if (loading) return (
@@ -286,9 +295,18 @@ const SalesList = () => {
           <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center space-y-4">
             <Trash2 className="w-12 h-12 text-red-500 mx-auto"/>
             <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Excluir venda #{deleteId}?</h2>
-            <p className="text-sm text-gray-500">Esta ação não pode ser desfeita.</p>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)} className="flex-1 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold text-sm">Cancelar</button>
+            <p className="text-sm text-gray-500">
+              Esta ação não pode ser desfeita. Por segurança, digite a senha de um gerente ou do proprietário para confirmar.
+            </p>
+            <input
+              type="password"
+              placeholder="Senha de autorização"
+              className="input-field mt-3 text-center"
+              value={managerPassword}
+              onChange={e => setManagerPassword(e.target.value)}
+            />
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => { setDeleteId(null); setManagerPassword(''); }} className="flex-1 py-2 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold text-sm">Cancelar</button>
               <button onClick={() => handleDelete(deleteId)} className="flex-1 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold text-sm">Excluir</button>
             </div>
           </div>

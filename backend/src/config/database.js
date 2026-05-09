@@ -506,6 +506,7 @@ export function initTenantSchema(db) {
   // Migrations: adicionar colunas que podem não existir em bancos antigos
   try { db.exec(`ALTER TABLE estoque ADD COLUMN na_vitrine INTEGER DEFAULT 0`); } catch (_) {}
   try { db.exec(`ALTER TABLE aparelhos ADD COLUMN na_vitrine INTEGER DEFAULT 0`); } catch (_) {}
+  try { db.exec(`ALTER TABLE configuracoes_loja ADD COLUMN msg_whatsapp TEXT`); } catch (_) {}
 
   console.log('✅ Schema do tenant inicializado!');
 }
